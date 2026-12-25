@@ -27,6 +27,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .xp{height:7px}.wxp{height:7px}
 #hW{display:flex;justify-content:space-between;gap:6px;color:var(--acc);font-weight:600}
 #hWn{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#coopHud{color:#9fe0ff;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#coTag{position:fixed;left:0;top:0;pointer-events:none;color:#9fe0ff;font-size:13px;font-weight:700;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;white-space:nowrap}
+#mBody input{user-select:text;-webkit-user-select:text;touch-action:manipulation}
 #hudR{display:grid;gap:4px;justify-items:end}
 #hGold{background:#0c141acc;border:2px solid #f0dfae88;padding:2px 8px;font-weight:700;color:var(--acc);font-size:14px}
 #mini{width:96px;height:72px;border:2px solid #f0dfae88;image-rendering:pixelated;background:#000}
@@ -125,6 +128,7 @@ h3{margin:12px 0 6px;font-size:17px;color:#fff6d8}
     <div class="bar xp"><i id="xpF"></i></div>
     <div id="hW"><span id="hWn">Espada de Rama</span><span id="hWl">Nv 1</span></div>
     <div class="bar wxp"><i id="wxpF"></i></div>
+    <div id="coopHud" class="hidden"></div>
   </div>
   <div id="hudR"><button id="menuBtn">Menú</button><span id="hGold">0 oro</span><canvas id="mini" width="96" height="72"></canvas></div>
 </div>
@@ -132,6 +136,7 @@ h3{margin:12px 0 6px;font-size:17px;color:#fff6d8}
 <div id="banner"></div>
 <div id="toasts"></div>
 <div id="hint" class="hidden"></div>
+<div id="coTag" class="hidden"></div>
 <div id="touch" class="hidden">
   <div id="joyZone"></div><div id="joy"><div id="knob"></div></div>
   <button class="tb" id="bA">Atacar</button>
@@ -165,7 +170,7 @@ function mulberry(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79
 function hash2(x, y, s) { let h = (x * 374761393 + y * 668265263 + s * 982451653) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
 function vnoise(x, y, s) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi; const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); return lerp(lerp(hash2(xi, yi, s), hash2(xi + 1, yi, s), u), lerp(hash2(xi, yi + 1, s), hash2(xi + 1, yi + 1, s), u), v); }
 function fbm(x, y, s, o = 3) { let t = 0, a = .5, f = 1, n = 0; for (let i = 0; i < o; i++) { t += vnoise(x * f, y * f, s + i * 17) * a; n += a; a *= .5; f *= 2; } return t / n; }
-const rnd = Math.random;
+let rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
 const dist = (a, b, c, d) => Math.hypot(a - c, b - d);
@@ -728,8 +733,9 @@ let T = 0, paused = true, started = false, shake = 0;
 const P = { x: 0, y: 0, ang: Math.PI / 2, dir: 0, fr: 0, ft: 0, moving: false, swing: null, cd: 0, roll: 0, rollCd: 0, rvx: 0, rvy: 0, inv: 0, hurt: 0, kx: 0, ky: 0, dead: false, near: null };
 let enemies = [], projs = [], parts = [], nums = [], drops = [], npcs = [], amb = [], boss = null, curZone = -1, spawnT = 0, saveT = 0;
 const input = { mx: 0, my: 0, atk: false, atkHeld: false, roll: false, pot: false, keys: {} };
-const HERO = { skin: '#f2c39b', hair: '#6b3b22', shirt: '#2f8f8a', acc: '#ff8a3d', belt: '#5a3a22', pants: '#3b4a6b', boots: '#5a3a22', spike: 1, cape: '#9b3e2c' };
+const HERO1 = { skin: '#f2c39b', hair: '#6b3b22', shirt: '#2f8f8a', acc: '#ff8a3d', belt: '#5a3a22', pants: '#3b4a6b', boots: '#5a3a22', spike: 1, cape: '#9b3e2c' };
 const CHESTMAP = {};
+let EID = 0, NID = 0, TG = null;
 const chestOpen = c => c.dun ? c.opened : !!(S && S.chests[c.id]);
 
 const maxHp = () => 60 + (S.lvl - 1) * 12;
@@ -811,10 +817,10 @@ function num(x, y, txt, col) { nums.push({ x, y, txt, col, life: .9 }); }
 // ======= enemigos =======
 function mkEnemy(k, lvl, x, y) {
   const d = EN[k], m = 1.5 * (1 + .38 * (lvl - 1));
-  return { k, d, lvl, x, y, kx: 0, ky: 0, hp: Math.round(d.hp * m), max: Math.round(d.hp * m), atk: d.atk * 1.35 * (1 + .22 * (lvl - 1)), r: d.r, aff: d.aff, t: rnd() * 3, cd: 1 + rnd() * 2, hurt: 0, slow: 0, burn: 0, burnD: 0, burnT: 0, face: 1, z: 0, wx: 0, wy: 0, wt: 0, st: 'idle', fly: d.ai === 'fly' || d.ai === 'flyshoot' };
+  return { id: ++EID, k, d, lvl, x, y, kx: 0, ky: 0, hp: Math.round(d.hp * m), max: Math.round(d.hp * m), atk: d.atk * 1.35 * (1 + .22 * (lvl - 1)), r: d.r, aff: d.aff, t: rnd() * 3, cd: 1 + rnd() * 2, hurt: 0, slow: 0, burn: 0, burnD: 0, burnT: 0, face: 1, z: 0, wx: 0, wy: 0, wt: 0, st: 'idle', fly: d.ai === 'fly' || d.ai === 'flyshoot' };
 }
 function mkBoss(b, hx, hy) {
-  return { k: 'boss', b, boss: true, d: { n: b.n, spd: 26, ai: 'boss' }, lvl: b.lv, x: hx, y: hy - (b.fixed ? 0 : 30), home: [hx, hy], kx: 0, ky: 0, hp: Math.round(b.hp * 1.9), max: Math.round(b.hp * 1.9), atk: b.atk * 1.25, r: b.r, aff: b.aff, t: 0, pi: 0, pt: 2.2, st: 'idle', st2: 0, hurt: 0, slow: 0, burn: 0, burnD: 0, burnT: 0, face: 1, z: 0, trail: [], fly: b.kind === 'dragon' || b.kind === 'umbra' };
+  return { id: ++EID, k: 'boss', b, boss: true, d: { n: b.n, spd: 26, ai: 'boss' }, lvl: b.lv, x: hx, y: hy - (b.fixed ? 0 : 30), home: [hx, hy], kx: 0, ky: 0, hp: Math.round(b.hp * 1.9), max: Math.round(b.hp * 1.9), atk: b.atk * 1.25, r: b.r, aff: b.aff, t: 0, pi: 0, pt: 2.2, st: 'idle', st2: 0, hurt: 0, slow: 0, burn: 0, burnD: 0, burnT: 0, face: 1, z: 0, trail: [], fly: b.kind === 'dragon' || b.kind === 'umbra' };
 }
 function shootAt(e, tx, ty, spd, col, dmgM, spread = 0, n = 1, r = 3) {
   const a0 = Math.atan2(ty - (e.y - e.r), tx - e.x);
@@ -828,9 +834,9 @@ function commonStatus(e, dt) {
 }
 function damageEnemy(e, d, col) { if (e.hp <= 0) return; e.hp -= d; num(e.x, e.y - e.r * 2 - 6, String(d), col); if (e.hp <= 0) killEnemy(e); }
 function updEnemy(e, dt) {
-  commonStatus(e, dt); if (e.hp <= 0) return;
-  const sf = e.slow > 0 ? .45 : 1, dx = P.x - e.x, dy = P.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
-  const aggro = d < 155 && !P.dead; let mvx = 0, mvy = 0; const sp = e.d.spd * sf, ai = e.d.ai;
+  commonStatus(e, dt); if (e.hp <= 0) return; TG = tgFor(e);
+  const sf = e.slow > 0 ? .45 : 1, dx = TG.x - e.x, dy = TG.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+  const aggro = d < 155 && !TG.dead; let mvx = 0, mvy = 0; const sp = e.d.spd * sf, ai = e.d.ai;
   if (ai === 'hop') {
     const ph = e.t % 1.1;
     if (ph < .45) { e.z = Math.sin(ph / .45 * Math.PI) * 5; let vx, vy; if (aggro) { vx = ux; vy = uy; } else[vx, vy] = wander(e, dt); mvx = vx * sp * 2.2; mvy = vy * sp * 2.2; } else e.z = 0;
@@ -841,7 +847,7 @@ function updEnemy(e, dt) {
   } else if (ai === 'shoot' || ai === 'flyshoot') {
     if (aggro) {
       if (d > 85) { mvx = ux * sp; mvy = uy * sp; } else if (d < 50) { mvx = -ux * sp; mvy = -uy * sp; } else { mvx = -uy * sp * .5 * Math.sin(e.t); mvy = ux * sp * .5 * Math.sin(e.t); }
-      e.cd -= dt; if (e.cd <= 0 && d < 160) { e.cd = 1.2 + rnd() * .8; const n3 = e.lvl >= 7 || e.elite ? 3 : 1; shootAt(e, P.x, P.y - 6, e.d.shot.s * 1.1, e.d.shot.c, .8, .5, n3); sfx('eshot'); }
+      e.cd -= dt; if (e.cd <= 0 && d < 160) { e.cd = 1.2 + rnd() * .8; const n3 = e.lvl >= 7 || e.elite ? 3 : 1; shootAt(e, TG.x, TG.y - 6, e.d.shot.s * 1.1, e.d.shot.c, .8, .5, n3); sfx('eshot'); }
     } else { const [vx, vy] = wander(e, dt); mvx = vx * sp * .4; mvy = vy * sp * .4; }
     if (ai === 'flyshoot') e.z = 6 + Math.sin(e.t * 3) * 2;
   } else if (ai === 'fly') {
@@ -857,7 +863,7 @@ function updEnemy(e, dt) {
   const still = e.st === 'wind' || e.st === 'lwind', vx = (still ? 0 : mvx) + e.kx, vy = (still ? 0 : mvy) + e.ky;
   if (e.fly) { e.x = clamp(e.x + vx * dt, 40, MW * 16 - 40); e.y = clamp(e.y + vy * dt, 40, MH * 16 - 40); } else moveE(e, vx * dt, vy * dt, Math.min(6, e.r * .7));
   if (Math.abs(mvx) > 1) e.face = mvx < 0 ? -1 : 1;
-  if (d < e.r + 6 && (e.z || 0) < 4) hurtPlayer(e.atk, e.x, e.y);
+  for (const q of tgList()) if (dist(q.x, q.y, e.x, e.y) < e.r + 6 && (e.z || 0) < 4) hurtTG(e.atk, e.x, e.y, q);
 }
 function startPat(e, p) {
   const b = e.b, ph2 = e.hp < e.max * .5;
@@ -866,30 +872,30 @@ function startPat(e, p) {
   if (p === 'spiral') { e.wt = e.hp < e.max * .3 ? 2 : 1.6; e.bt = 0; e.sa = rnd() * TAU; sfx('boom'); return; }
   if (p === 'ring') { ring(e, ph2 ? 18 : 12, 62, b.col, e.t); sfx('boom'); e.wt = ph2 ? .45 : 0; }
   else if (p === 'aimed') { e.st2 = ph2 ? 3 : 2; e.wt = 0; }
-  else if (p === 'charge') { e.wt = .7; e.tx = P.x; e.ty = P.y; }
-  else if (p === 'jump') { e.wt = .9; e.jx = e.x; e.jy = e.y; e.tx = P.x; e.ty = P.y; }
+  else if (p === 'charge') { e.wt = .7; e.tx = TG.x; e.ty = TG.y; }
+  else if (p === 'jump') { e.wt = .9; e.jx = e.x; e.jy = e.y; e.tx = TG.x; e.ty = TG.y; }
   else if (p === 'summon') { const n = ph2 ? 4 : 3; for (let i = 0; i < n; i++) { const a = i / n * TAU; const m = mkEnemy(b.minion, Math.max(1, b.lv - 3), e.x + Math.cos(a) * 28, e.y + Math.sin(a) * 20); if (!m.fly && !boxFree(m.x, m.y, 4)) { m.x = e.x; m.y = e.y + 4; } enemies.push(m); burst(m.x, m.y - 4, '#d59cff', 10); } sfx('boom'); }
-  else if (p === 'breath') { e.wt = 1.1; e.ba = Math.atan2(P.y - 6 - (e.y - e.r), P.x - e.x); e.bt = 0; }
+  else if (p === 'breath') { e.wt = 1.1; e.ba = Math.atan2(TG.y - 6 - (e.y - e.r), TG.x - e.x); e.bt = 0; }
 }
 function updBoss(e, dt) {
-  commonStatus(e, dt); if (e.hp <= 0) return; e.slow = Math.min(e.slow, .5);
-  const b = e.b, ph2 = e.hp < e.max * .5, dx = P.x - e.x, dy = P.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+  commonStatus(e, dt); if (e.hp <= 0) return; e.slow = Math.min(e.slow, .5); TG = tgFor(e);
+  const b = e.b, ph2 = e.hp < e.max * .5, dx = TG.x - e.x, dy = TG.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
   let mvx = 0, mvy = 0;
   if (e.st === 'idle') {
     if (!b.fixed) { const sp = (ph2 ? 34 : 24) * (e.slow > 0 ? .6 : 1); mvx = ux * sp; mvy = uy * sp; }
     const ph3 = e.hp < e.max * .3;
     e.pt -= dt * (ph3 ? 2 : ph2 ? 1.55 : 1.15);
-    if (e.pt <= 0 && !P.dead) { if (!e.furia && ph3) { e.furia = true; banner(b.n, '¡Furia!'); shake = .4; } startPat(e, ph2 && e.pi % 3 === 2 ? (e.pi++, 'spiral') : b.pat[e.pi++ % b.pat.length]); }
+    if (e.pt <= 0 && !TG.dead) { if (!e.furia && ph3) { e.furia = true; banner(b.n, '¡Furia!'); shake = .4; } startPat(e, ph2 && e.pi % 3 === 2 ? (e.pi++, 'spiral') : b.pat[e.pi++ % b.pat.length]); }
   } else if (e.st === 'ring') { if (e.wt > 0) { e.wt -= dt; if (e.wt <= 0) ring(e, 18, 70, b.col, e.t + .17); } else { e.st = 'idle'; e.pt = 2.1; } }
-  else if (e.st === 'aimed') { e.wt -= dt; if (e.wt <= 0) { if (e.st2 > 0) { shootAt(e, P.x, P.y - 6, 110, b.col, .8, .8, ph2 ? 7 : 5); sfx('eshot'); e.st2--; e.wt = .38; } else { e.st = 'idle'; e.pt = 1.8; } } }
+  else if (e.st === 'aimed') { e.wt -= dt; if (e.wt <= 0) { if (e.st2 > 0) { shootAt(e, TG.x, TG.y - 6, 110, b.col, .8, .8, ph2 ? 7 : 5); sfx('eshot'); e.st2--; e.wt = .38; } else { e.st = 'idle'; e.pt = 1.8; } } }
   else if (e.st === 'charge') {
-    if (e.wt > 0) { e.wt -= dt; e.x += (rnd() - .5) * 2; if (e.wt <= 0) { const a = Math.atan2(P.y - e.y, P.x - e.x); e.dvx = Math.cos(a); e.dvy = Math.sin(a); e.st2 = .6; sfx('roll'); } }
+    if (e.wt > 0) { e.wt -= dt; e.x += (rnd() - .5) * 2; if (e.wt <= 0) { const a = Math.atan2(TG.y - e.y, TG.x - e.x); e.dvx = Math.cos(a); e.dvy = Math.sin(a); e.st2 = .6; sfx('roll'); } }
     else { mvx = e.dvx * 215; mvy = e.dvy * 215; e.st2 -= dt; if (rnd() < .5) parts.push({ x: e.x, y: e.y, vx: 0, vy: -10, life: .3, max: .3, col: '#d9c9a8', sz: 2, g: 0 }); if (e.st2 <= 0 || e.hitWall) { if (e.hitWall) { shake = .25; ring(e, 8, 55, b.col); } e.st = 'idle'; e.pt = 1.7; } }
   }
   else if (e.st === 'jump') {
     e.wt -= dt; const p = 1 - e.wt / .9; e.z = Math.sin(clamp(p, 0, 1) * Math.PI) * 34;
     const nx = lerp(e.jx, e.tx, clamp(p, 0, 1)), ny = lerp(e.jy, e.ty, clamp(p, 0, 1)); if (boxFree(nx, ny, 8)) { e.x = nx; e.y = ny; }
-    if (e.wt <= 0) { e.z = 0; shake = .35; ring(e, ph2 ? 14 : 10, 70, b.col); sfx('boom'); burst(e.x, e.y, '#7fd35a', 20); e.st = 'idle'; e.pt = 1.9; if (d < 30) hurtPlayer(e.atk * 1.2, e.x, e.y); }
+    if (e.wt <= 0) { e.z = 0; shake = .35; ring(e, ph2 ? 14 : 10, 70, b.col); sfx('boom'); burst(e.x, e.y, '#7fd35a', 20); e.st = 'idle'; e.pt = 1.9; for (const q of tgList()) if (dist(q.x, q.y, e.x, e.y) < 30) hurtTG(e.atk * 1.2, e.x, e.y, q); }
   }
   else if (e.st === 'summon') { e.st = 'idle'; e.pt = 2.2; }
   else if (e.st === 'spiral') {
@@ -910,14 +916,14 @@ function updBoss(e, dt) {
   if (Math.abs(mvx) > 1) e.face = mvx < 0 ? -1 : 1; else if (Math.abs(dx) > 4) e.face = dx < 0 ? -1 : 1;
   if (b.kind === 'serpent') { e.trail.unshift([e.x, e.y]); if (e.trail.length > 60) e.trail.pop(); }
   if (b.kind === 'dragon' || b.kind === 'umbra') e.z = 8 + Math.sin(e.t * 2) * 3;
-  if (d < e.r + 7 && e.z < 10) hurtPlayer(e.atk * (e.st === 'charge' ? 1.3 : 1), e.x, e.y);
+  for (const q of tgList()) if (dist(q.x, q.y, e.x, e.y) < e.r + 7 && e.z < 10) hurtTG(e.atk * (e.st === 'charge' ? 1.3 : 1), e.x, e.y, q);
 }
 function killEnemy(e) {
   if (e.dead) return; e.dead = true; e.hp = 0;
   burst(e.x, e.y - e.r, e.boss ? e.b.col : '#ffffff', e.boss ? 60 : 12, e.boss ? 120 : 60);
   sfx(e.boss ? 'bossdie' : 'die');
   const xp = e.boss ? e.lvl * 45 : Math.round(e.d.xp * (1 + .25 * (e.lvl - 1)) * (e.elite ? 4 : 1));
-  addXP(xp); addWXP(W(), Math.round(xp * .8)); S.kills++;
+  addXP(xp); addWXP(W(), Math.round(xp * .8)); S.kills++; if (CO.on && CO.role === 'host') coopSend({ t: 'kill', xp });
   if (e.boss) { bossDefeated(e); return; }
   if (e.key) { drops.push({ x: e.x, y: e.y, kind: 'key', t: 0, z: 0, vz: 90 }); }
   if (e.elite && DUN) { DUN.elite = false; toast('¡Venciste al guardián de la mazmorra! El cofre del tesoro ya se puede abrir', 'evo'); }
@@ -925,7 +931,7 @@ function killEnemy(e) {
   for (const [id, ch] of e.d.dr) if (rnd() < ch * (e.elite ? 4 : .45)) { drops.push({ x: e.x + (rnd() - .5) * 8, y: e.y + (rnd() - .5) * 6, kind: 'item', id, t: 0, z: 0, vz: 70 }); break; }
 }
 function bossDefeated(e) {
-  const b = e.b; S.bosses[b.id] = 1; boss = null; $('bossbar').classList.add('hidden');
+  const b = e.b; if (CO.on && CO.role === 'host') { coopSend({ t: 'boss', id: b.id }); CO.pb[b.id] = 1; } S.bosses[b.id] = 1; boss = null; $('bossbar').classList.add('hidden');
   drops.push({ x: e.x, y: e.y, kind: 'gold', v: b.lv * 25, t: 0, z: 0, vz: 80 });
   [b.drops[0], b.drops[2], 'prisma'].forEach((id, i) => drops.push({ x: e.x + Math.cos(i * 1.3) * 14, y: e.y + Math.sin(i * 1.3) * 10, kind: 'item', id, t: 0, z: 0, vz: 90 }));
   enemies.forEach(m => { m.dead = true; burst(m.x, m.y - 4, '#fff', 6); }); enemies = []; projs = projs.filter(p => p.owner === 'p');
@@ -953,6 +959,9 @@ function hurtPlayer(dmg, fx, fy) {
 function die() {
   S.hp = 0; P.dead = true; sfx('dead');
   const t = TOWNS[S.spawn || 0];
+  if (CO.on && CO.role === 'guest' && CO.R) { setTimeout(() => dialog([{ n: 'Nilo', t: 'Todo se vuelve negro... ' + CO.R.n + ' te ayuda a levantarte. Perdiste una cuarta parte de tu oro.' }], () => {
+    const lost = Math.floor(S.gold * .25); S.gold -= lost; S.hp = maxHp(); P.dead = false; P.inv = 2; P.kx = P.ky = 0; if (CO.on && CO.R) { P.x = CO.R.x; P.y = CO.R.y; } snapCam(); if (lost) toast('Perdiste ' + lost + ' de oro');
+  }), 1100); return; }
   setTimeout(() => dialog([{ n: 'Nilo', t: 'Todo se vuelve negro... Despiertas junto a la fogata de ' + t.n + '. Perdiste una cuarta parte de tu oro.' }], () => {
     const lost = Math.floor(S.gold * .25); S.gold -= lost; S.hp = maxHp(); P.dead = false; P.x = t.x * 16 + 8; P.y = (t.y + 2) * 16 + 8; P.inv = 1.5; DUN = null; drops = [];
     enemies = []; projs = []; if (boss) { boss = null; $('bossbar').classList.add('hidden'); }
@@ -968,7 +977,7 @@ function attack() {
   if (tgt) P.ang = Math.atan2(tgt.y - tgt.r * .8 - (tgt.z || 0) - (P.y - 6), tgt.x - P.x);
   setDir();
   P.cd = wt.cd * (domEl(w) === 'v' ? .88 : 1);
-  P.swing = { t: 0, dur: wt.proj ? .2 : Math.min(.26, wt.cd * .75), ang: P.ang, type: n.type, col };
+  CO.swId++; P.swing = { t: 0, dur: wt.proj ? .2 : Math.min(.26, wt.cd * .75), ang: P.ang, type: n.type, col };
   sfx(n.type === 'baculo' ? 'magic' : n.type === 'hacha' ? 'heavy' : 'swing');
   const ca = Math.cos(P.ang), sa = Math.sin(P.ang);
   if (wt.proj) { projs.push({ x: P.x + ca * 8, y: P.y - 7 + sa * 8, vx: ca * 210, vy: sa * 210, r: 3 + (n.tier >= 3 ? 1 : 0), life: .75, owner: 'p', col, w }); wearW(w); return; }
@@ -984,6 +993,7 @@ function attack() {
 }
 function breakBarrel(x, y) {
   O[idx(x, y)] = 0; burst(x * 16 + 8, y * 16 + 8, '#a06a34', 14, 70); sfx('heavy');
+  if (CO.on && CO.role === 'guest') { coopSend({ t: 'barrel', x, y }); return; } if (CO.on && CO.role === 'host') CO.br.push([x, y]);
   if (rnd() < .3) drops.push({ x: x * 16 + 8, y: y * 16 + 12, kind: 'gold', v: ri(1, 4), t: 0, z: 0, vz: 60 });
   else if (rnd() < .12) drops.push({ x: x * 16 + 8, y: y * 16 + 12, kind: 'item', id: pick(['pocion', 'polvo', 'afilar']), t: 0, z: 0, vz: 60 });
 }
@@ -1008,8 +1018,9 @@ function hitEnemy(e, w, ang, mult = 1, noFx = false) {
     else if (dom === 'r') { let o = null, bd = 64; for (const x of enemies) if (x !== e && x.hp > 0) { const dd = dist(x.x, x.y, e.x, e.y); if (dd < bd) { bd = dd; o = x; } } if (o) { zap(e, o); hitEnemy(o, w, ang, .5, true); } }
     else if (dom === 'l') { const h = Math.max(1, Math.round(d * .04)); S.hp = Math.min(maxHp(), S.hp + h); }
   }
+  if (CO.on && CO.role === 'guest') coopSend({ t: 'hit', id: e.id, b: e.boss ? 1 : 0, d, kx: Math.round(Math.cos(ang) * kb), ky: Math.round(Math.sin(ang) * kb), bu: !noFx && dom === 'f' ? Math.round(d * .12 * 10) / 10 : 0, sl: !noFx && dom === 'h' ? 1 : 0 });
   addWXP(w, 1 + (e.lvl / 3 | 0)); if (!noFx) wearW(w);
-  if (e.hp <= 0) killEnemy(e);
+  if (e.hp <= 0 && !(CO.on && CO.role === 'guest')) killEnemy(e);
 }
 function zap(a, b) { const n = 8; for (let i = 0; i <= n; i++) parts.push({ x: lerp(a.x, b.x, i / n) + (rnd() - .5) * 4, y: lerp(a.y - a.r, b.y - b.r, i / n) + (rnd() - .5) * 4, vx: 0, vy: 0, life: .2, max: .2, col: '#ffe14a', sz: 2, g: 0 }); }
 function setDir() { const a = P.ang, c = Math.cos(a), s = Math.sin(a); P.dir = Math.abs(c) > Math.abs(s) ? (c < 0 ? 1 : 2) : (s < 0 ? 3 : 0); }
@@ -1031,6 +1042,8 @@ function findNear() {
 }
 function interact(n) {
   if (n.k === 'npc') talk(n.ref);
+  else if (n.k === 'dun' && CO.on && CO.role === 'guest') { coopSend({ t: 'req', k: 'dun', z: n.ref.z }); toast('En cooperativo entra primero ' + CO.R.n + ' y tú lo sigues. Ya le avisé que quieres entrar a ' + DNAMES[n.ref.z]); }
+  else if ((n.k === 'down' || n.k === 'up') && CO.on && CO.role === 'guest') { if (n.k === 'down' && !DUN.key) toast('La escalera está cerrada. Un monstruo de este piso tiene la llave'); else { coopSend({ t: 'req', k: n.k }); toast(n.k === 'down' ? 'Bajando con ' + CO.R.n + '...' : 'Le avisé a ' + CO.R.n + ' que quieres salir de la mazmorra'); } }
   else if (n.k === 'dun') {
     const z = n.ref.z, zd = ZONES[ZK[z]], deep = Math.min(S.dun[z] || 1, DFL[z - 1]), b = BOSSES[z - 1];
     const o = [['Entrar al piso 1', () => enterDungeon(n.ref, 1)]]; if (deep > 1) o.push(['Ir al piso ' + deep, () => enterDungeon(n.ref, deep)]); o.push(['Ahora no', null]);
@@ -1082,7 +1095,8 @@ function updProjs(dt) {
   for (const p of projs) {
     p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
     if (solidT(Math.floor(p.x / 16), Math.floor((p.y + 6) / 16)) && G[idx(Math.floor(p.x / 16), Math.floor((p.y + 6) / 16))] !== 4 && G[idx(Math.floor(p.x / 16), Math.floor((p.y + 6) / 16))] !== 12) { p.life = 0; burst(p.x, p.y, p.col, 4, 30); continue; }
-    if (p.owner === 'e') { if (!P.dead && P.inv <= 0 && dist(p.x, p.y, P.x, P.y - 6) < p.r + 5) { hurtPlayer(p.dmg, p.x - p.vx, p.y - p.vy); p.life = 0; } }
+    if (p.owner === 'x') continue;
+    if (p.owner === 'e') { if (CO.on && CO.role === 'guest') continue; if (!P.dead && P.inv <= 0 && dist(p.x, p.y, P.x, P.y - 6) < p.r + 5) { hurtPlayer(p.dmg, p.x - p.vx, p.y - p.vy); p.life = 0; } else { const q = coopR(); if (q && dist(p.x, p.y, q.x, q.y - 6) < p.r + 5 && coopHurtR(p.dmg, p.x - p.vx, p.y - p.vy)) p.life = 0; } }
     else { const all = boss ? enemies.concat([boss]) : enemies; for (const e of all) if (e.hp > 0 && dist(p.x, p.y, e.x, e.y - e.r * .8 - (e.z || 0)) < p.r + e.r) { hitEnemy(e, p.w, Math.atan2(p.vy, p.vx)); p.life = 0; break; } if (rnd() < .6) parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: .25, max: .25, col: p.col, sz: 1, g: 0 }); }
   }
   projs = projs.filter(p => p.life > 0);
@@ -1092,6 +1106,7 @@ function updDrops(dt) {
     d.t += dt; d.vz -= 260 * dt; d.z = Math.max(0, d.z + d.vz * dt); if (d.z === 0) d.vz = 0;
     const dd = dist(d.x, d.y, P.x, P.y - 4);
     if (d.t > .5 && dd < 40 && !P.dead) { const a = Math.atan2(P.y - 4 - d.y, P.x - d.x); d.x += Math.cos(a) * 130 * dt; d.y += Math.sin(a) * 130 * dt; }
+    if (d.t > .5 && dd < 8 && CO.on && CO.role === 'guest') { if (!d.req) { d.req = true; CO.pend[d.nid] = 1; coopSend({ t: 'pick', id: d.nid }); } continue; }
     if (d.t > .5 && dd < 8) { d.got = true; if (d.kind === 'key') { if (DUN) DUN.key = true; sfx('chest'); toast('¡Tienes la llave! Busca la escalera para bajar', 'evo'); } else if (d.kind === 'gold') { S.gold += d.v; sfx('coin'); } else { addItem(d.id); sfx('item'); toast('Obtuviste: ' + ITEMS[d.id].n); } }
     if (d.t > 60) d.got = true;
   }
@@ -1106,11 +1121,12 @@ function updParts(dt) {
 function nearTown(tx, ty, r) { return TOWNS.some(t => Math.hypot(t.x - tx, t.y - ty) < r); }
 function spawnMgr(dt) {
   spawnT -= dt; if (spawnT > 0) return; spawnT = .7;
-  enemies = enemies.filter(e => { if (e.dead) return false; if (!boss && !e.dun && dist(e.x, e.y, P.x, P.y) > 30 * 16) return false; return true; });
-  if (DUN || boss || enemies.length >= 13 || P.dead) return;
+  const Q = coopR(), C0 = Q && !Q.dead && (P.dead || rnd() < .5) ? Q : P;
+  enemies = enemies.filter(e => { if (e.dead) return false; if (!boss && !e.dun && dist(e.x, e.y, P.x, P.y) > 30 * 16 && !(Q && dist(e.x, e.y, Q.x, Q.y) < 30 * 16)) return false; return true; });
+  if (DUN || boss || enemies.length >= (Q ? 18 : 13) || C0.dead) return;
   for (let tr = 0; tr < 8; tr++) {
-    const a = rnd() * TAU, dd = (13 + rnd() * 9) * 16, x = P.x + Math.cos(a) * dd, y = P.y + Math.sin(a) * dd, tx = x / 16 | 0, ty = y / 16 | 0;
-    if (!inb(tx, ty)) continue; const i = idx(tx, ty);
+    const a = rnd() * TAU, dd = (13 + rnd() * 9) * 16, x = C0.x + Math.cos(a) * dd, y = C0.y + Math.sin(a) * dd, tx = x / 16 | 0, ty = y / 16 | 0;
+    if (!inb(tx, ty) || (Q && Math.min(dist(x, y, P.x, P.y), dist(x, y, Q.x, Q.y)) < 12 * 16)) continue; const i = idx(tx, ty);
     if (!REACH[i] || Z[i] === 0 || Z[i] === 7 || solidT(tx, ty) || nearTown(tx, ty, 16)) continue;
     const zd = ZONES[ZK[Z[i]]], n = rnd() < .4 ? (rnd() < .4 ? 3 : 2) : 1;
     for (let j = 0; j < n; j++) { const k = pick(zd.en), lv = ri(zd.lv[0], zd.lv[1]); enemies.push(mkEnemy(k, lv, tx * 16 + 8 + j * 10, ty * 16 + 12)); }
@@ -1123,11 +1139,12 @@ function bossMgr() {
     let b = null, hx = 0, hy = 0;
     if (DUN && DUN.bossRoom) { b = BOSSES[DUN.z - 1]; [hx, hy] = DUN.bossRoom; }
     else if (!DUN && DUN === null && S.altarLit && !S.bosses[FINALB.id]) { b = FINALB; hx = ALTAR[0] * 16 + 8; hy = (ALTAR[1] + 3) * 16; }
-    if (b && !S.bosses[b.id] && dist(P.x, P.y, hx, hy) < 8 * 16) {
+    const Q = coopR(), need = b && (!S.bosses[b.id] || (DUN && Q && !CO.pb[b.id]));
+    if (need && (dist(P.x, P.y, hx, hy) < 8 * 16 || (Q && dist(Q.x, Q.y, hx, hy) < 8 * 16))) {
       boss = mkBoss(b, hx, hy); enemies = enemies.filter(e => dist(e.x, e.y, hx, hy) > 8 * 16);
       $('bossbar').classList.remove('hidden'); $('bossN').textContent = b.n + ' · Nv ' + b.lv; banner(b.n, b === FINALB ? 'El eco sin alba' : 'Guardián corrompido'); setMusic('jefe'); sfx('boom'); shake = .4;
     }
-  } else if (dist(P.x, P.y, boss.home[0], boss.home[1]) > 16 * 16) { boss = null; $('bossbar').classList.add('hidden'); setMusic(DUN ? 'mazmorra' : ZONES[ZK[curZone]].mus); toast('El guardián vuelve a su guarida'); }
+  } else if (dist(P.x, P.y, boss.home[0], boss.home[1]) > 16 * 16 && !(coopR() && dist(CO.R.x, CO.R.y, boss.home[0], boss.home[1]) < 16 * 16)) { boss = null; $('bossbar').classList.add('hidden'); setMusic(DUN ? 'mazmorra' : ZONES[ZK[curZone]].mus); toast('El guardián vuelve a su guarida'); }
 }
 // ======= NPC =======
 const NPAL = [
@@ -1208,26 +1225,32 @@ function enterDungeon(en, fl) {
   DUN = { z: en.z, fl: fl || 1, key: false, ret: [en.x * 16 + 8, (en.y + 1) * 16 + 12], elite: false };
   saveGame(); startFloor();
 }
-function startFloor() {
-  const z = DUN.z, nF = DFL[z - 1], last = DUN.fl >= nF, relic = !last && DUN.fl === RELICS[z - 1].fl, elite = !last && !relic && DUN.fl % 4 === 0;
-  const d = genDungeon(z, DUN.fl, last ? 'boss' : elite ? 'elite' : relic ? 'relic' : 'normal'), zd = ZONES[ZK[z]], b = BOSSES[z - 1];
+function floorMode(z, fl) { const nF = DFL[z - 1], last = fl >= nF, relic = !last && fl === RELICS[z - 1].fl, elite = !last && !relic && fl % 4 === 0; return { nF, last, relic, elite, mode: last ? 'boss' : elite ? 'elite' : relic ? 'relic' : 'normal' }; }
+function buildFloor() {
+  const z = DUN.z, f = floorMode(z, DUN.fl), b = BOSSES[z - 1];
+  if (DUN.seed == null) DUN.seed = (Math.random() * 2147483647) | 0;
+  rnd = mulberry(DUN.seed); let d; try { d = genDungeon(z, DUN.fl, f.mode); } finally { rnd = Math.random; }
   enemies = []; projs = []; drops = []; boss = null; $('bossbar').classList.add('hidden'); DUN.bossRoom = null; DUN.elite = false; DUN.key = false;
   P.x = d.start[0]; P.y = d.start[1]; P.inv = 1; P.kx = P.ky = 0;
-  const lv = zd.lv[0] + Math.round((DUN.fl - 1) / Math.max(1, nF - 1) * (zd.lv[1] - zd.lv[0] + 2)), cand = [];
-  for (const r of d.rooms.slice(1)) { if (last && r === d.end) continue; const n = DUN.fl >= nF * .6 ? ri(1, 3) : ri(1, 2); for (let k = 0; k < n; k++) { for (let t = 0; t < 12; t++) { const x = r.x + 1 + Math.floor(rnd() * (r.w - 2)), y = r.y + 1 + Math.floor(rnd() * (r.h - 2)); if (solidT(x, y)) continue; const e = mkEnemy(pick(zd.en), lv, x * 16 + 8, y * 16 + 12); e.dun = true; e.fly = false; enemies.push(e); if (r !== d.end) cand.push(e); break; } } }
-  if (elite) { const r = d.end, e = mkEnemy(pick(zd.en), lv + 2, r.cx * 16 + 8, (r.cy + 1) * 16 + 12); e.dun = true; e.fly = false; e.elite = true; e.key = true; e.hp = e.max = e.max * 4; e.atk *= 1.4; e.r = Math.round(e.r * 1.3); enemies.push(e); DUN.elite = true; }
-  else if (!last && cand.length) pick(cand).key = true;
-  if (relic && S.relics[z]) O[idx(d.relic.cx, d.relic.cy)] = 0;
-  if (last) { DUN.bossRoom = [d.end.cx * 16 + 8, d.end.cy * 16 + 12]; if (S.bosses[b.id]) O[idx(d.end.cx, d.end.cy - 1)] = 20; }
+  if (f.relic && S.relics[z]) O[idx(d.relic.cx, d.relic.cy)] = 0;
+  if (f.last) { DUN.bossRoom = [d.end.cx * 16 + 8, d.end.cy * 16 + 12]; if (S.bosses[b.id] || (CO.on && CO.pb[b.id])) O[idx(d.end.cx, d.end.cy - 1)] = 20; }
   S.dun[z] = Math.max(S.dun[z] || 0, DUN.fl); dropDunChunks();
   curZone = 6; snapCam(); setMusic('mazmorra'); sfx('boom');
-  banner(DNAMES[z], 'Piso ' + DUN.fl + ' de ' + nF + (last ? ' · guarida de ' + b.n : elite ? ' · un guardián tiene la llave' : relic && !S.relics[z] ? ' · se siente una reliquia cerca' : ' · busca la llave'));
+  banner(DNAMES[z], 'Piso ' + DUN.fl + ' de ' + f.nF + (f.last ? ' · guarida de ' + b.n : f.elite ? ' · un guardián tiene la llave' : f.relic && !S.relics[z] ? ' · se siente una reliquia cerca' : ' · busca la llave'));
+  return { d, f };
+}
+function startFloor() {
+  DUN.seed = null; const { d, f } = buildFloor(), z = DUN.z, nF = f.nF, last = f.last, elite = f.elite, zd = ZONES[ZK[z]];
+  const lv = zd.lv[0] + Math.round((DUN.fl - 1) / Math.max(1, nF - 1) * (zd.lv[1] - zd.lv[0] + 2)), cand = [];
+  for (const r of d.rooms.slice(1)) { if (last && r === d.end) continue; const n = (DUN.fl >= nF * .6 ? ri(1, 3) : ri(1, 2)) + (coopR() && rnd() < .5 ? 1 : 0); for (let k = 0; k < n; k++) { for (let t = 0; t < 12; t++) { const x = r.x + 1 + Math.floor(rnd() * (r.w - 2)), y = r.y + 1 + Math.floor(rnd() * (r.h - 2)); if (solidT(x, y)) continue; const e = mkEnemy(pick(zd.en), lv, x * 16 + 8, y * 16 + 12); e.dun = true; e.fly = false; enemies.push(e); if (r !== d.end) cand.push(e); break; } } }
+  if (elite) { const r = d.end, e = mkEnemy(pick(zd.en), lv + 2, r.cx * 16 + 8, (r.cy + 1) * 16 + 12); e.dun = true; e.fly = false; e.elite = true; e.key = true; e.hp = e.max = e.max * 4; e.atk *= 1.4; e.r = Math.round(e.r * 1.3); enemies.push(e); DUN.elite = true; }
+  else if (!last && cand.length) pick(cand).key = true;
 }
 function exitDungeon() {
   if (!DUN) return; P.x = DUN.ret[0]; P.y = DUN.ret[1]; DUN = null; enemies = []; projs = []; drops = []; boss = null; $('bossbar').classList.add('hidden'); curZone = -1; snapCam(); saveGame();
 }
 function applyGates() {
-  GATES.forEach((g, k) => { const open = S && S.bosses[BOSSES[k].id]; for (const i of g.tiles) O[i] = open ? 0 : 23; });
+  GATES.forEach((g, k) => { const open = S && (S.bosses[BOSSES[k].id] || (CO.on && CO.pb[BOSSES[k].id])); for (const i of g.tiles) O[i] = open ? 0 : 23; });
 }
 // ================= render =================
 const FRT = new Uint8Array(16); [2, 3, 5, 7, 14, 15].forEach(g => FRT[g] = 1);
@@ -1294,7 +1317,7 @@ function render() {
     else { const it = ITEMS[d.id], col = it.mat ? matCol(it.mat) : '#ff8a7a'; R(x - 3, y - 7 - z + bob, 6, 6, '#1a1410'); R(x - 2, y - 6 - z + bob, 4, 4, col); R(x - 2, y - 6 - z + bob, 1, 1, '#fff'); if ((T * 4 | 0) % 2) R(x + 2, y - 8 - z + bob, 1, 1, '#fff'); }
   }
   // entidades y objetos ordenados por profundidad
-  const ents = npcs.slice(); for (const e of enemies) ents.push(e); if (boss) ents.push(boss); if (started) ents.push(P);
+  const ents = npcs.slice(); for (const e of enemies) ents.push(e); if (boss) ents.push(boss); if (started) ents.push(P); if (started && CO.on && CO.R) ents.push(CO.R);
   ents.sort((a, b) => a.y - b.y);
   let k = 0;
   for (let ty = ty0; ty <= ty1; ty++) {
@@ -1304,6 +1327,7 @@ function render() {
   }
   while (k < ents.length) { const e = ents[k++]; if (e.x > cx - 90 && e.x < cx + vw + 90 && e.y > cy - 40 && e.y < cy + vh + 140) drawEnt(e); }
   // proyectiles
+  if (CO.on && CO.R && CO.R.pr) for (const [x, y, col, r] of CO.R.pr) { ctx.globalAlpha = .35; pell(x, y, r + 2, r + 2, col); ctx.globalAlpha = 1; pell(x, y, r, r, col); LIGHTS.push([x, y, 20]); }
   for (const p of projs) { ctx.globalAlpha = .35; pell(p.x, p.y, p.r + 2, p.r + 2, p.col); ctx.globalAlpha = 1; pell(p.x, p.y, p.r, p.r, p.col); R(p.x - 1, p.y - 1, 2, 2, '#ffffff'); LIGHTS.push([p.x, p.y, 20]); }
   for (const p of parts) { ctx.globalAlpha = clamp(p.life / p.max * 1.5, 0, 1); R(p.x, p.y, p.sz, p.sz, p.col); }
   ctx.globalAlpha = 1;
@@ -1316,7 +1340,7 @@ function render() {
   drawLight(cx, cy);
 }
 function drawEnt(e) {
-  if (e === P) { drawPlayer(); return; }
+  if (e === P || (CO.R && e === CO.R)) { drawPlayer(e); return; }
   if (e.npc) { pell(e.x, e.y, 4, 1, 'rgba(0,0,0,.28)'); if (PERF.eco) hum(e.x, e.y, e.dir, e.fr, e.pal, false, { noShadow: 1 }); else outlined(e.x, e.y, 40, () => hum(e.x, e.y, e.dir, e.fr, e.pal, false)); return; }
   if (e.boss) { pell(e.x, e.y, e.r, 3, 'rgba(0,0,0,.32)'); outlined(e.x, e.y, 128, () => drawBoss(e), e.st === 'charge' && e.wt > 0 && (T * 12 | 0) % 2 ? .7 : 1); return; }
   const sz = e.elite || e.k === 'yeti' || e.k === 'golem' || e.k === 'armadura' ? 64 : 44;
@@ -1351,24 +1375,24 @@ function drawObj(o, tx, ty) {
   ctx.drawImage(s.c, X + s.dx, Y + s.dy);
   if (o === 15) { ctx.globalAlpha = .18 + Math.sin(T * 3 + tx) * .06; pell(X + 8, Y + 6, 10, 8, '#7fe7ff'); ctx.globalAlpha = 1; }
 }
-function drawHeld(w, x, y) {
-  const n = node(w), sp = wSprite(w.id), [ax, ay] = WANCH[n.type], dir = P.dir;
-  const hx = dir === 0 ? x + 4 : dir === 3 ? x - 4 : dir === 1 ? x - 2 : x + 2, hy = y - 5 - ((P.fr === 1 || P.fr === 3) ? 1 : 0);
+function drawHeld(w, x, y, Q = P) {
+  const n = node(w), sp = wSprite(w.id), [ax, ay] = WANCH[n.type], dir = Q.dir;
+  const hx = dir === 0 ? x + 4 : dir === 3 ? x - 4 : dir === 1 ? x - 2 : x + 2, hy = y - 5 - ((Q.fr === 1 || Q.fr === 3) ? 1 : 0);
   ctx.save(); ctx.translate(hx, hy); if (dir === 1 || dir === 3) ctx.scale(-1, 1); ctx.drawImage(sp, -ax, -ay); ctx.restore();
   if (n.tier >= 3 && (T * 3 | 0) % 3 === 0) parts.push({ x: hx + (rnd() - .5) * 8, y: hy - 6 - rnd() * 6, vx: 0, vy: -10, life: .4, max: .4, col: wColor(w), sz: 1, g: 0 });
 }
-function drawPlayer() {
-  const x = Math.round(P.x), y = Math.round(P.y), w = W();
-  if (P.dead) { pell(x, y, 5, 1, 'rgba(0,0,0,.3)'); R(x - 7, y - 4, 14, 4, HERO.shirt); R(x - 9, y - 5, 5, 5, HERO.skin); R(x - 10, y - 6, 4, 3, HERO.hair); return; }
-  const blink = P.inv > 0 && P.roll <= 0 && (T * 20 | 0) % 2; if (blink) ctx.globalAlpha = .45;
-  if (P.roll > 0) { pell(x, y, 4, 1, 'rgba(0,0,0,.28)'); const a = T * 28; pell(x, y - 5, 5, 4, HERO.shirt); R(x - 2 + Math.cos(a) * 2, y - 7 + Math.sin(a) * 2, 3, 3, HERO.hair); R(x - 1 - Math.cos(a) * 2, y - 6 - Math.sin(a) * 2, 3, 2, HERO.acc); }
-  else { pell(x, y, 4, 1, 'rgba(0,0,0,.28)'); outlined(x, y, 48, () => { if (P.dir === 3 && !P.swing) drawHeld(w, x, y); hum(x, y, P.dir, P.fr, HERO, P.hurt > 0); if (P.dir !== 3 && !P.swing) drawHeld(w, x, y); if (P.moving) { const sx = P.dir === 1 ? x + 4 : P.dir === 2 ? x - 5 : x + 3; R(sx, y - 9 - (P.fr % 2), 2, 1, HERO.acc); R(sx + (P.dir === 1 ? 1 : -1), y - 8, 1, 1, HERO.acc); } }); }
+function drawPlayer(Q = P) {
+  const x = Math.round(Q.x), y = Math.round(Q.y), w = Q === P ? W() : Q.w, HERO = Q === P ? HERO1 : HERO2;
+  if (Q.dead) { pell(x, y, 5, 1, 'rgba(0,0,0,.3)'); R(x - 7, y - 4, 14, 4, HERO.shirt); R(x - 9, y - 5, 5, 5, HERO.skin); R(x - 10, y - 6, 4, 3, HERO.hair); return; }
+  const blink = Q.inv > 0 && Q.roll <= 0 && (T * 20 | 0) % 2; if (blink) ctx.globalAlpha = .45;
+  if (Q.roll > 0) { pell(x, y, 4, 1, 'rgba(0,0,0,.28)'); const a = T * 28; pell(x, y - 5, 5, 4, HERO.shirt); R(x - 2 + Math.cos(a) * 2, y - 7 + Math.sin(a) * 2, 3, 3, HERO.hair); R(x - 1 - Math.cos(a) * 2, y - 6 - Math.sin(a) * 2, 3, 2, HERO.acc); }
+  else { pell(x, y, 4, 1, 'rgba(0,0,0,.28)'); outlined(x, y, 48, () => { if (Q.dir === 3 && !Q.swing) drawHeld(w, x, y, Q); hum(x, y, Q.dir, Q.fr, HERO, Q.hurt > 0); if (Q.dir !== 3 && !Q.swing) drawHeld(w, x, y, Q); if (Q.moving) { const sx = Q.dir === 1 ? x + 4 : Q.dir === 2 ? x - 5 : x + 3; R(sx, y - 9 - (Q.fr % 2), 2, 1, HERO.acc); R(sx + (Q.dir === 1 ? 1 : -1), y - 8, 1, 1, HERO.acc); } }); }
   // bufanda al viento
   ctx.globalAlpha = 1;
-  if (P.swing) drawSwing(P.swing, x, y - 7);
+  if (Q.swing) drawSwing(Q.swing, x, y - 7, w);
 }
-function drawSwing(sw, cx, cy) {
-  const p = sw.t / sw.dur, e = 1 - Math.pow(1 - p, 2.2), wt = WTYPES[sw.type], w = W(), sp = wSprite(w.id), [ax, ay] = WANCH[sw.type], tier = node(w).tier;
+function drawSwing(sw, cx, cy, w = W()) {
+  const p = sw.t / sw.dur, e = 1 - Math.pow(1 - p, 2.2), wt = WTYPES[sw.type], sp = wSprite(w.id), [ax, ay] = WANCH[sw.type], tier = node(w).tier;
   if (sw.type === 'espada' || sw.type === 'hacha') {
     const rad = (sw.type === 'hacha' ? 18 : 16) + tier, th = (sw.type === 'hacha' ? 4 : 3) + (tier >> 1), a0 = sw.ang - wt.arc / 2, aEnd = a0 + wt.arc * e, aStart = Math.max(a0, aEnd - wt.arc * .8);
     ctx.globalAlpha = 1 - p * .5;
@@ -1462,7 +1486,7 @@ function genLightSprites() {
 }
 function dayState() {
   if (!S) return { a: 0, c: '#000' };
-  const t = (S.time / 600 + .3) % 1; // 10 minutos por día
+  const t = ((CO.on && CO.role === 'guest' && CO.htime != null ? CO.htime : S.time) / 600 + .3) % 1; // 10 minutos por día
   if (t < .5) { NIGHT = 0; return { a: 0, c: '#000' }; }
   if (t < .6) { const k = (t - .5) / .1; NIGHT = k * .5; return { a: k * .3, c: '#3a1a40' }; }
   if (t < .88) { NIGHT = 1; return { a: .55, c: '#0a1030' }; }
@@ -1479,6 +1503,7 @@ function drawLight(cx, cy) {
     dctx.globalCompositeOperation = 'destination-out';
     const hole = (x, y, r) => { if (x < -r || y < -r || x > vw + r || y > vh + r) return; dctx.drawImage(LSPR, x - r, y - r, r * 2, r * 2); };
     hole(P.x - cx, P.y - 8 - cy, (curZone === 6 ? 95 : curZone === 4 ? 115 : 70) + Math.sin(T * 4) * 2);
+    if (CO.on && CO.R) hole(CO.R.x - cx, CO.R.y - 8 - cy, (curZone === 6 ? 80 : 60) + Math.sin(T * 4 + 1) * 2);
     for (const [x, y, r] of LIGHTS) hole(x - cx, y - cy, r);
     if (curZone === 4) { const tx0 = Math.floor(cx / 16), ty0 = Math.floor(cy / 16); for (let ty = ty0; ty <= ty0 + vh / 16 + 1; ty++) for (let tx = tx0; tx <= tx0 + vw / 16 + 1; tx++) { if (!inb(tx, ty)) continue; const i = idx(tx, ty); if (O[i] === 15) hole(tx * 16 + 8 - cx, ty * 16 + 4 - cy, 34); else if (G[i] === 12 && (tx + ty) % 3 === 0) hole(tx * 16 + 8 - cx, ty * 16 + 8 - cy, 30); } }
     if (boss) hole(boss.x - cx, boss.y - 12 - cy, 50);
@@ -1511,14 +1536,321 @@ function explore() {
 function applyFog() { const f = fogC.getContext('2d'); f.globalCompositeOperation = 'source-over'; f.fillStyle = '#05080a'; f.fillRect(0, 0, MW, WH); const s = S.explored; for (let i = 0; i < s.length; i++) if (s[i] === '1') f.clearRect((i % CHW) * 8, (i / CHW | 0) * 8, 8, 8); }
 function drawMini() {
   const mc = $('mini').getContext('2d'); const px = P.x / 16, py = P.y / 16;
-  if (DUN) { mc.fillStyle = '#0a0604'; mc.fillRect(0, 0, 96, 72); const sx = Math.round(px - 48), sy = Math.round(py - 36); for (let y = 0; y < 72; y++) for (let x = 0; x < 96; x++) { const X = sx + x, Y = sy + y; if (!inb(X, Y) || Y < WH || Math.hypot(X - px, Y - py) > 22) continue; const i = idx(X, Y); if (G[i] === 16) { mc.fillStyle = O[i] === 19 ? '#7de38f' : O[i] === 20 ? '#ffcf4a' : '#6e6258'; mc.fillRect(x, y, 1, 1); } } for (const e of enemies) { if (dist(e.x, e.y, P.x, P.y) < 22 * 16) { mc.fillStyle = e.key || e.elite ? '#ffcf4a' : '#ff4a3a'; mc.fillRect(Math.round(e.x / 16 - sx) - 1, Math.round(e.y / 16 - sy) - 1, 2, 2); } } mc.fillStyle = '#ffffff'; mc.fillRect(47, 35, 3, 3); return; }
+  if (DUN) { mc.fillStyle = '#0a0604'; mc.fillRect(0, 0, 96, 72); const sx = Math.round(px - 48), sy = Math.round(py - 36); for (let y = 0; y < 72; y++) for (let x = 0; x < 96; x++) { const X = sx + x, Y = sy + y; if (!inb(X, Y) || Y < WH || Math.hypot(X - px, Y - py) > 22) continue; const i = idx(X, Y); if (G[i] === 16) { mc.fillStyle = O[i] === 19 ? '#7de38f' : O[i] === 20 ? '#ffcf4a' : '#6e6258'; mc.fillRect(x, y, 1, 1); } } for (const e of enemies) { if (dist(e.x, e.y, P.x, P.y) < 22 * 16) { mc.fillStyle = e.key || e.elite ? '#ffcf4a' : '#ff4a3a'; mc.fillRect(Math.round(e.x / 16 - sx) - 1, Math.round(e.y / 16 - sy) - 1, 2, 2); } } mc.fillStyle = '#ffffff'; mc.fillRect(47, 35, 3, 3); if (CO.on && CO.R) { mc.fillStyle = '#9fe0ff'; mc.fillRect(Math.round(CO.R.x / 16 - sx) - 1, Math.round(CO.R.y / 16 - sy) - 1, 3, 3); } return; }
   mc.fillStyle = '#000'; mc.fillRect(0, 0, 96, 72);
   const sx = clamp(Math.round(px - 48), 0, MW - 96), sy = clamp(Math.round(py - 36), 0, WH - 72);
   mc.drawImage(mapC, sx, sy, 96, 72, 0, 0, 96, 72); mc.drawImage(fogC, sx, sy, 96, 72, 0, 0, 96, 72);
   for (const e of ENTR) { const x = e.x - sx, y = e.y - sy; if (x >= 0 && y >= 0 && x < 96 && y < 72) { mc.fillStyle = S.bosses[BOSSES[e.z - 1].id] ? '#7de38f' : '#c084ff'; mc.fillRect(x - 1, y - 1, 3, 3); } }
   GATES.forEach((g, k) => { if (!S.bosses[BOSSES[k].id]) { mc.fillStyle = '#ff4a3a'; mc.fillRect(g.x - sx - 1, g.y - sy - 1, 3, 3); } });
   for (const t of TOWNS) { mc.fillStyle = '#ffcf4a'; mc.fillRect(t.x - sx - 1, t.y - sy - 1, 3, 3); }
+  if (CO.on && CO.R && CO.R.y < WH * 16) { mc.fillStyle = '#9fe0ff'; mc.fillRect(clamp(Math.round(CO.R.x / 16 - sx), 1, 94) - 1, clamp(Math.round(CO.R.y / 16 - sy), 1, 70) - 1, 3, 3); }
   mc.fillStyle = (T * 4 | 0) % 2 ? '#ffffff' : '#ff8a3d'; mc.fillRect(Math.round(px - sx) - 1, Math.round(py - sy) - 1, 3, 3);
+}
+// ================= cooperativo en línea (2 jugadores, conexión directa) =================
+// El anfitrión simula el mundo (enemigos, jefes, botín, mazmorras). El invitado mueve a su héroe,
+// manda sus golpes y recibe una foto del mundo varias veces por segundo. Cada uno guarda su partida.
+const HERO2 = { skin: '#d9a27a', hair: '#2a1a12', shirt: '#7a4fb0', acc: '#ffd24a', belt: '#3a2a22', pants: '#4a3b2b', boots: '#3a2a22', spike: 1, cape: '#2f6fa8' };
+const CODECH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', PEER_PRE = 'ecosdelalba-';
+const PEER_SRC = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'];
+const CO = { on: false, role: null, st: 'idle', err: '', peer: null, conn: null, code: '', codeIn: '', name: '', R: null, pb: {}, pend: {}, fx: [], br: [], muteFx: false, swId: 0, htime: null, lastRx: 0, timer: 0, tries: 0, joinT: 0 };
+try { CO.name = localStorage.getItem('ecosAlba_name') || ''; } catch (e) { }
+const coopR = () => CO.on && CO.role === 'host' && CO.R ? CO.R : null;
+function coopName() { return (CO.name || '').trim().slice(0, 12) || (CO.role === 'host' ? 'Jugador 1' : 'Jugador 2'); }
+function tgFor(e) { const q = coopR(); if (!q || q.dead) return P; if (P.dead) return q; return dist(e.x, e.y, q.x, q.y) < dist(e.x, e.y, P.x, P.y) ? q : P; }
+function tgList() { const q = coopR(); return q && !q.dead ? [P, q] : [P]; }
+function hurtTG(dmg, fx, fy, q) { q = q || TG; if (q === P) hurtPlayer(dmg, fx, fy); else coopHurtR(dmg, fx, fy); }
+function coopHurtR(dmg, fx, fy) {
+  const q = coopR(); if (!q || q.dead || q.inv > 0 || q.roll > 0) return false;
+  q.inv = .65; coopSend({ t: 'hurt', d: Math.round(dmg * 10) / 10, fx: Math.round(fx), fy: Math.round(fy) }); return true;
+}
+function coopSend(m) { const c = CO.conn; if (!c || !c.open) return; try { c.send(m); } catch (e) { } }
+function coopRefresh() { if (menuOpen && mTab === 'coop') renderMenu(); }
+
+// ---------- conexión ----------
+function loadPeer(cb) {
+  if (window.Peer) { cb(true); return; }
+  const list = (window.ECOS_PEER_SRC ? [window.ECOS_PEER_SRC] : []).concat(PEER_SRC); let i = 0;
+  const next = () => {
+    if (window.Peer) { cb(true); return; } if (i >= list.length) { cb(false); return; }
+    const sc = document.createElement('script'); sc.src = list[i++]; sc.async = true;
+    sc.onload = () => window.Peer ? cb(true) : next(); sc.onerror = () => { sc.remove(); next(); }; document.head.appendChild(sc);
+  };
+  next();
+}
+function peerOpts() { return Object.assign({ debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] } }, window.ECOS_PEER_OPTS || {}); }
+function newCode() { let s = ''; for (let i = 0; i < 4; i++) s += CODECH[Math.floor(Math.random() * CODECH.length)]; return s; }
+function coopFail(msg) { coopClose(); CO.st = 'idle'; CO.err = msg; coopRefresh(); }
+function coopClose() {
+  clearInterval(CO.timer); CO.timer = 0; clearTimeout(CO.joinT);
+  const c = CO.conn, p = CO.peer; CO.conn = null; CO.peer = null;
+  try { if (c) c.close(); } catch (e) { } try { if (p) p.destroy(); } catch (e) { }
+}
+function coopHost() {
+  if (!navigator.onLine) { CO.err = 'No hay conexión a internet.'; coopRefresh(); return; }
+  CO.role = 'host'; CO.st = 'opening'; CO.err = ''; CO.tries = 0; coopRefresh();
+  loadPeer(ok => { if (!ok) { coopFail('No se pudo cargar la conexión en línea. Revisa tu internet y vuelve a intentar.'); return; } openHost(); });
+}
+function openHost() {
+  CO.code = newCode(); let p;
+  try { p = new Peer(PEER_PRE + CO.code.toLowerCase(), peerOpts()); } catch (e) { coopFail('Este navegador no permite el modo en línea.'); return; }
+  CO.peer = p;
+  p.on('open', () => { if (CO.peer !== p) return; CO.st = 'waiting'; coopRefresh(); });
+  p.on('connection', c => {
+    if (CO.conn && CO.conn.open) { c.on('open', () => { try { c.send({ t: 'full' }); } catch (e) { } setTimeout(() => c.close(), 400); }); return; }
+    setupConn(c);
+  });
+  p.on('error', err => {
+    if (CO.peer !== p) return;
+    if (err && err.type === 'unavailable-id' && CO.tries++ < 4) { try { p.destroy(); } catch (e) { } openHost(); return; }
+    if (CO.on) return; coopFail('No se pudo abrir la sala. Revisa tu internet y vuelve a intentar.');
+  });
+  p.on('disconnected', () => { if (CO.peer === p && !p.destroyed) try { p.reconnect(); } catch (e) { } });
+}
+function coopJoin() {
+  const code = (CO.codeIn || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 4) { CO.err = 'El código tiene 4 letras o números.'; coopRefresh(); return; }
+  if (!navigator.onLine) { CO.err = 'No hay conexión a internet.'; coopRefresh(); return; }
+  CO.role = 'guest'; CO.st = 'joining'; CO.err = ''; CO.code = code; coopRefresh();
+  loadPeer(ok => {
+    if (!ok) { coopFail('No se pudo cargar la conexión en línea. Revisa tu internet y vuelve a intentar.'); return; }
+    let p; try { p = new Peer(peerOpts()); } catch (e) { coopFail('Este navegador no permite el modo en línea.'); return; }
+    CO.peer = p;
+    p.on('open', () => { if (CO.peer !== p) return; setupConn(p.connect(PEER_PRE + code.toLowerCase(), { reliable: true, serialization: 'json' })); });
+    p.on('error', err => { if (CO.peer !== p || CO.on) return; coopFail(err && err.type === 'peer-unavailable' ? 'No encontré la sala ' + code + '. Revisa el código y que tu compañero la tenga abierta.' : 'No se pudo conectar. Revisa tu internet y vuelve a intentar.'); });
+    CO.joinT = setTimeout(() => { if (CO.st === 'joining') coopFail('No se pudo conectar con la sala ' + code + '. Prueben los dos con wifi; en algunas redes móviles la conexión directa no funciona.'); }, 20000);
+  });
+}
+function setupConn(c) {
+  CO.conn = c;
+  c.on('open', () => { if (CO.conn !== c) return; CO.lastRx = performance.now(); coopSend(helloMsg()); });
+  c.on('data', m => { if (CO.conn !== c) return; CO.lastRx = performance.now(); try { onMsg(m); } catch (e) { console.warn(e); } });
+  c.on('close', () => { if (CO.conn !== c) return; if (CO.on) coopEnd('Se perdió la conexión con ' + (CO.R ? CO.R.n : 'tu compañero') + '.'); else if (CO.role === 'host') { CO.conn = null; } else coopFail('Se cortó la conexión.'); });
+  c.on('error', () => { });
+}
+function helloMsg() { return { t: 'hi', v: 1, tm: Math.round(S.time), n: coopName(), lv: S.lvl, pb: Object.keys(S.bosses), x: Math.round(P.x), y: Math.round(P.y), dun: !!DUN }; }
+function newRemote(m) { return { n: String(m.n || 'Compañero').slice(0, 12), lv: m.lv | 0, x: m.x || P.x, y: m.y || P.y, tx: m.x || P.x, ty: m.y || P.y, dir: 0, fr: 0, ft: 0, moving: false, dead: false, inv: 0, roll: 0, hurt: 0, swing: null, swId: -1, w: { id: 'espada0', s: { atq: 0, f: 0, h: 0, r: 0, v: 0, l: 0 } }, hp: 1, mh: 1, pr: null }; }
+function setPB(list) { const pb = {}; for (const k of list || []) pb[k] = 1; const ch = JSON.stringify(pb) !== JSON.stringify(CO.pb); CO.pb = pb; if (ch) applyGates(); }
+function coopStart(m) {
+  CO.on = true; CO.st = 'on'; CO.err = ''; CO.R = newRemote(m); setPB(m.pb); clearTimeout(CO.joinT);
+  clearInterval(CO.timer); CO.timer = setInterval(coopTick, 80);
+  if (CO.role === 'guest') { CO.htime = m.tm != null ? m.tm : null; if (!m.dun && !DUN) placeNear(m.x, m.y); }
+  toast(CO.R.n + (CO.role === 'host' ? ' se unió a tu partida' : ': ¡conectados!'), 'lvl'); sfx('evo'); coopRefresh();
+}
+function coopEnd(msg) {
+  const wasGuest = CO.role === 'guest', name = CO.R ? CO.R.n : 'Tu compañero';
+  coopClose(); CO.on = false; CO.R = null; CO.pb = {}; CO.pend = {}; CO.fx = []; CO.br = []; CO.htime = null; CO.st = 'idle'; CO.err = msg || ''; CO.role = null;
+  if (wasGuest) {
+    if (DUN) { P.x = DUN.ret[0]; P.y = DUN.ret[1]; DUN = null; }
+    enemies = []; projs = []; drops = []; boss = null; $('bossbar').classList.add('hidden');
+    applyGates();
+    const tx = P.x / 16 | 0, ty = P.y / 16 | 0, rg = inb(tx, ty) && P.y < WH * 16 ? cellReg(tx, ty) : -1;
+    if (!(rg === 0 || (rg > 0 && S.bosses[BOSSES[rg - 1].id])) || solidT(tx, ty)) { const t = TOWNS[S.spawn || 0]; P.x = t.x * 16 + 8; P.y = (t.y + 2) * 16 + 8; }
+    P.inv = 1.5; curZone = -1; snapCam(); setMusic('pueblo');
+  } else applyGates();
+  saveGame(); if (msg) toast(msg); else toast('Saliste del cooperativo. ' + name + ' sigue en su partida.'); coopRefresh();
+}
+function placeNear(x, y) {
+  const opts = [[14, 0], [-14, 0], [0, 12], [0, -12], [0, 0]];
+  for (const [dx, dy] of opts) if (boxFree(x + dx, y + dy, 4)) { P.x = x + dx; P.y = y + dy; break; }
+  P.kx = P.ky = 0; P.inv = 1; curZone = -1; snapCam();
+}
+function coopAct(v) {
+  const nm = document.getElementById('coName'); if (nm) { CO.name = nm.value.slice(0, 12); try { localStorage.setItem('ecosAlba_name', CO.name); } catch (e) { } }
+  const cd = document.getElementById('coCode'); if (cd) CO.codeIn = cd.value;
+  if (v === 'host') coopHost();
+  else if (v === 'join') coopJoin();
+  else if (v === 'cancel') { coopClose(); CO.st = 'idle'; CO.role = null; CO.err = ''; }
+  else if (v === 'leave') { coopSend({ t: 'bye' }); setTimeout(() => coopEnd(''), 150); }
+}
+function tabCoop() {
+  const st = CO.st, er = CO.err ? `<p style="color:var(--bad)">${esc(CO.err)}</p>` : '';
+  const inp = 'background:#0c141a;border:2px solid #f0dfae66;color:var(--ink);padding:6px 8px;font:inherit;min-height:42px;user-select:text;-webkit-user-select:text';
+  if (st === 'on' && CO.R) {
+    return `<h2>Cooperativo</h2><p>Juegas con <b>${esc(CO.R.n)}</b> (Nv ${CO.R.lv}).</p>
+    <p class="mut">${CO.role === 'host' ? 'Tú creaste la sala: los monstruos, los jefes y las mazmorras siguen tu partida. Cuando entras a una mazmorra o bajas un piso, tu compañero va contigo.' : 'Estás en la partida de tu compañero. Cuando entra a una mazmorra o baja un piso, tú vas con él. Tu nivel, tus armas, tu oro y tu bolsa se guardan en tu propia partida.'}</p>
+    <p class="mut">La experiencia de cada monstruo la ganan los dos. El oro y los objetos son de quien los recoge. Si un guardián cae, los dos reciben su fragmento.</p>
+    <div class="btns"><button class="btn sec" data-a="coop:leave">Salir del cooperativo</button></div>`;
+  }
+  if (st === 'opening') return `<h2>Cooperativo</h2><p>Abriendo la sala...</p><div class="btns"><button class="btn sec" data-a="coop:cancel">Cancelar</button></div>`;
+  if (st === 'waiting') return `<h2>Cooperativo</h2><p>Código de tu sala:</p><p style="font-size:44px;font-weight:700;letter-spacing:10px;margin:4px 0;color:var(--acc)">${CO.code}</p>
+    <p>Pásale este código a tu compañero. Él abre Menú, Cooperativo, escribe el código y toca Unirse.</p><p class="mut">Puedes cerrar el menú y seguir jugando mientras se une.</p>
+    <div class="btns"><button class="btn sec" data-a="coop:cancel">Cerrar la sala</button></div>`;
+  if (st === 'joining') return `<h2>Cooperativo</h2><p>Buscando la sala ${esc(CO.code)}...</p><div class="btns"><button class="btn sec" data-a="coop:cancel">Cancelar</button></div>`;
+  return `<h2>Cooperativo en línea</h2>
+  <p>Juega con alguien en otro teléfono o computador. Uno crea la sala y el otro se une con el código. Cada uno conserva su nivel, sus armas y su bolsa.</p>${er}
+  <h3>Tu nombre</h3><input id="coName" maxlength="12" placeholder="Jugador" value="${esc(CO.name)}" style="${inp};width:min(240px,70vw)">
+  <div class="btns"><button class="btn" data-a="coop:host">Crear sala</button></div>
+  <h3>Unirse a una sala</h3><div class="btns" style="align-items:center"><input id="coCode" maxlength="4" placeholder="CÓDIGO" autocapitalize="characters" autocomplete="off" value="${esc(CO.codeIn)}" style="${inp};width:140px;text-transform:uppercase;letter-spacing:4px;font-size:20px"><button class="btn" data-a="coop:join">Unirse</button></div>
+  <p class="mut">Necesitan internet los dos. Funciona mejor con wifi: en algunas redes de datos móviles la conexión directa entre teléfonos no se logra. Quien crea la sala elige cuándo entrar y bajar en las mazmorras, y su compañero lo sigue.</p>`;
+}
+$('mBody').addEventListener('input', e => {
+  if (e.target.id === 'coName') { CO.name = e.target.value.slice(0, 12); try { localStorage.setItem('ecosAlba_name', CO.name); } catch (er) { } }
+  else if (e.target.id === 'coCode') CO.codeIn = e.target.value;
+});
+
+// ---------- estado que se envía ----------
+function myState() {
+  const w = W(), sw = P.swing;
+  const o = { t: 'st', x: Math.round(P.x), y: Math.round(P.y), d: P.dir, m: P.moving ? 1 : 0, dd: P.dead ? 1 : 0, i: P.inv > 0 ? 1 : 0, ro: P.roll > 0 ? 1 : 0, h: P.hurt > 0 ? 1 : 0, w: { id: w.id, s: w.s }, hp: Math.max(0, Math.ceil(S.hp)), mh: maxHp(), lv: S.lvl, n: coopName() };
+  if (sw) o.sw = [sw.type, Math.round(sw.ang * 100) / 100, sw.col, sw.dur, CO.swId];
+  if (CO.role === 'guest') { o.pb = Object.keys(S.bosses); const pr = projs.filter(p => p.owner === 'p'); if (pr.length) o.pr = pr.slice(0, 8).map(p => [Math.round(p.x), Math.round(p.y), p.col, p.r]); }
+  return o;
+}
+function readState(m) {
+  const q = CO.R; if (!q) return;
+  q.tx = m.x; q.ty = m.y; if (dist(q.x, q.y, m.x, m.y) > 80) { q.x = m.x; q.y = m.y; }
+  q.dir = m.d | 0; q.moving = !!m.m; q.dead = !!m.dd; if (m.i) q.inv = Math.max(q.inv, .1); q.roll = m.ro ? .2 : 0; q.hurt = m.h ? .1 : 0;
+  if (m.w && WEAP[m.w.id]) q.w = m.w; q.hp = m.hp; q.mh = m.mh; q.lv = m.lv; if (m.n) q.n = String(m.n).slice(0, 12);
+  if (m.sw && m.sw[4] !== q.swId && WTYPES[m.sw[0]]) { q.swId = m.sw[4]; q.swing = { type: m.sw[0], ang: m.sw[1], col: m.sw[2], dur: m.sw[3], t: 0 }; }
+  q.pr = m.pr || null;
+  if (CO.role === 'host' && m.pb) setPB(m.pb);
+}
+function snapshot() {
+  const q = CO.R, near = (x, y, r) => DUN || !q || dist(x, y, q.x, q.y) < r;
+  const en = enemies.filter(e => !e.dead && e.hp > 0 && near(e.x, e.y, 26 * 16)).slice(0, 40).map(e => [e.id, e.k, e.lvl, Math.round(e.x), Math.round(e.y), Math.ceil(e.hp), e.max, e.face, Math.round(e.z || 0), e.st, e.hurt > 0 ? 1 : 0, (e.elite ? 1 : 0) | (e.key ? 2 : 0) | (e.slow > 0 ? 4 : 0) | (e.burn > 0 ? 8 : 0) | (e.fly ? 16 : 0), e.r]);
+  const b = boss && boss.hp > 0 ? [boss.id, boss.b.id, Math.round(boss.x), Math.round(boss.y), Math.ceil(boss.hp), boss.max, boss.face, Math.round(boss.z || 0), boss.st, boss.hurt > 0 ? 1 : 0, Math.round((boss.wt || 0) * 100) / 100, boss.furia ? 1 : 0] : 0;
+  const pr = projs.filter(p => near(p.x, p.y, 22 * 16)).slice(0, 90).map(p => [Math.round(p.x), Math.round(p.y), Math.round(p.vx), Math.round(p.vy), p.r, p.col, p.owner === 'e' ? 1 : 0]);
+  const dr = drops.filter(d => !d.got && near(d.x, d.y, 26 * 16)).slice(0, 40).map(d => { if (!d.nid) d.nid = ++NID; return [d.nid, Math.round(d.x), Math.round(d.y), d.kind, d.kind === 'gold' ? d.v : d.kind === 'item' ? d.id : 0]; });
+  const m = Object.assign(myState(), { t: 'ws', en, b, pr, dr, dz: DUN ? [DUN.z, DUN.fl, DUN.seed] : 0, dret: DUN ? DUN.ret : 0, key: DUN && DUN.key ? 1 : 0, el: DUN && DUN.elite ? 1 : 0, pb: Object.keys(S.bosses), tm: Math.round(S.time * 10) / 10 });
+  if (CO.fx.length) { m.fx = CO.fx.slice(0, 30); CO.fx = []; }
+  if (CO.br.length) { m.br = CO.br; CO.br = []; }
+  return m;
+}
+function coopTick() {
+  if (!CO.conn || !CO.conn.open) return;
+  if (CO.on && performance.now() - CO.lastRx > 12000) { coopEnd('Se perdió la conexión con ' + (CO.R ? CO.R.n : 'tu compañero') + '.'); return; }
+  if (!CO.on || !started || !S) return;
+  const dc = CO.conn.dataChannel; if (dc && dc.bufferedAmount > 200000) return;
+  coopSend(CO.role === 'host' ? snapshot() : myState());
+}
+// número de daño del anfitrión que también ve el invitado
+const _num = num;
+num = function (x, y, txt, col) { _num(x, y, txt, col); if (CO.on && CO.role === 'host' && !CO.muteFx && CO.fx.length < 60) CO.fx.push([Math.round(x), Math.round(y), txt, col]); };
+
+// ---------- mensajes ----------
+function onMsg(m) {
+  if (!m || typeof m !== 'object') return;
+  const t = m.t;
+  if (t === 'full') { coopFail('Esa sala ya tiene dos jugadores.'); return; }
+  if (t === 'hi') { if (!CO.on) coopStart(m); return; }
+  if (!CO.on) return;
+  if (t === 'bye') { coopEnd((CO.R ? CO.R.n : 'Tu compañero') + ' salió del cooperativo.'); return; }
+  if (t === 'st') { readState(m); return; }
+  if (t === 'ws' && CO.role === 'guest') { applyWorld(m); return; }
+  if (CO.role === 'host') {
+    if (t === 'hit') hostHit(m);
+    else if (t === 'pick') hostPick(m);
+    else if (t === 'barrel') { const i = idx(m.x | 0, m.y | 0); if (inb(m.x | 0, m.y | 0) && O[i] === 21) breakBarrel(m.x | 0, m.y | 0); }
+    else if (t === 'req') {
+      if (m.k === 'down') { if (DUN && DUN.key && !P.dead) { DUN.fl++; DUN.key = false; startFloor(); } else coopSend({ t: 'msg', s: 'La escalera está cerrada. Un monstruo de este piso tiene la llave' }); }
+      else if (m.k === 'up') toast(CO.R.n + ' quiere salir de la mazmorra. Usa la escalera de salida si estás de acuerdo');
+      else if (m.k === 'dun' && DNAMES[m.z]) toast(CO.R.n + ' quiere entrar a ' + DNAMES[m.z] + '. Ve a la entrada y entra: tu compañero irá contigo');
+    }
+    return;
+  }
+  // invitado
+  if (t === 'hurt') { if (!P.dead) hurtPlayer(+m.d || 1, +m.fx || P.x, +m.fy || P.y); }
+  else if (t === 'kill') { const xp = Math.max(0, m.xp | 0); addXP(xp); addWXP(W(), Math.round(xp * .8)); S.kills++; }
+  else if (t === 'got') guestGot(m);
+  else if (t === 'gone') delete CO.pend[m.id];
+  else if (t === 'boss') guestBoss(m.id);
+  else if (t === 'msg' && m.s) toast(String(m.s).slice(0, 120));
+}
+function hostHit(m) {
+  const e = m.b ? (boss && boss.id === m.id ? boss : null) : enemies.find(x => x.id === m.id);
+  if (!e || e.hp <= 0 || e.dead) return;
+  const d = Math.max(1, Math.min(99999, m.d | 0));
+  e.hp -= d; e.hurt = .14; e.kx += clamp(+m.kx || 0, -400, 400); e.ky += clamp(+m.ky || 0, -400, 400);
+  if (m.bu > 0) { e.burn = 2; e.burnD = +m.bu; e.burnT = .5; } if (m.sl) e.slow = 2;
+  CO.muteFx = true; num(e.x, e.y - e.r * 2 - 6 - (e.z || 0), String(d), '#cfe8ff'); CO.muteFx = false; burst(e.x, e.y - e.r - (e.z || 0), '#ffffff', 4, 40);
+  if (e.hp <= 0) killEnemy(e);
+}
+function hostPick(m) {
+  const d = drops.find(x => x.nid === m.id && !x.got);
+  if (!d) { coopSend({ t: 'gone', id: m.id }); return; }
+  d.got = true; coopSend({ t: 'got', id: m.id, k: d.kind, v: d.v, it: d.id });
+  if (d.kind === 'key' && DUN) { DUN.key = true; toast(CO.R.n + ' encontró la llave. Ya pueden bajar', 'evo'); }
+}
+function guestGot(m) {
+  delete CO.pend[m.id]; drops = drops.filter(d => d.nid !== m.id);
+  if (m.k === 'key') { if (DUN) DUN.key = true; sfx('chest'); toast('¡Tienes la llave! Busca la escalera para bajar', 'evo'); }
+  else if (m.k === 'gold') { S.gold += Math.max(0, m.v | 0); sfx('coin'); }
+  else if (m.k === 'item' && ITEMS[m.it]) { addItem(m.it); sfx('item'); toast('Obtuviste: ' + ITEMS[m.it].n); }
+}
+function guestBoss(id) {
+  const b = id === FINALB.id ? FINALB : BOSSES.find(x => x.id === id); if (!b) return;
+  const e = boss && boss.b === b ? boss : mkBoss(b, P.x, P.y);
+  bossDefeated(e);
+}
+function bossById(id) { return id === FINALB.id ? FINALB : BOSSES.find(x => x.id === id); }
+function applyWorld(m) {
+  readState(m); setPB(m.pb); if (m.tm != null) CO.htime = m.tm;
+  // mazmorra: seguir al anfitrión
+  const hd = m.dz ? m.dz.join(',') : '', gd = DUN ? [DUN.z, DUN.fl, DUN.seed].join(',') : '';
+  if (hd !== gd) {
+    if (m.dz) { const [z, fl, seed] = m.dz; if (!DFL[z - 1]) return; DUN = { z, fl, key: false, ret: m.dret || [P.x, P.y], elite: false, seed, guest: true }; CO.pend = {}; buildFloor(); toast('Con ' + CO.R.n + ' en ' + DNAMES[z] + ', piso ' + fl); }
+    else { DUN = null; enemies = []; projs = []; drops = []; boss = null; $('bossbar').classList.add('hidden'); placeNear(m.x, m.y); saveGame(); }
+  }
+  if (DUN) { DUN.key = !!m.key; DUN.elite = !!m.el; }
+  // enemigos
+  const old = new Map(enemies.map(e => [e.id, e]));
+  enemies = (m.en || []).filter(a => EN[a[1]]).map(a => {
+    let e = old.get(a[0]); if (!e) { e = mkEnemy(a[1], a[2], a[3], a[4]); e.id = a[0]; e.t = Math.random() * 3; }
+    e.tx = a[3]; e.ty = a[4]; e.hp = a[5]; e.max = a[6]; e.face = a[7]; e.z = a[8]; e.st = a[9]; if (a[10]) e.hurt = Math.max(e.hurt, .12);
+    const f = a[11]; e.elite = !!(f & 1); e.key = !!(f & 2); e.slow = f & 4 ? 1 : 0; e.burn = f & 8 ? 1 : 0; e.fly = !!(f & 16); e.r = a[12]; e.dun = !!DUN; return e;
+  });
+  // jefe
+  if (m.b) {
+    const bb = bossById(m.b[1]);
+    if (bb && (!boss || boss.id !== m.b[0])) {
+      boss = mkBoss(bb, m.b[2], m.b[3]); boss.id = m.b[0]; boss.x = m.b[2]; boss.y = m.b[3];
+      $('bossbar').classList.remove('hidden'); $('bossN').textContent = bb.n + ' · Nv ' + bb.lv; banner(bb.n, bb === FINALB ? 'El eco sin alba' : 'Guardián corrompido'); setMusic('jefe'); sfx('boom'); shake = .4;
+    }
+    if (boss) { boss.tx = m.b[2]; boss.ty = m.b[3]; boss.hp = m.b[4]; boss.max = m.b[5]; boss.face = m.b[6]; boss.z = m.b[7]; boss.st = m.b[8]; if (m.b[9]) boss.hurt = Math.max(boss.hurt, .12); boss.wt = m.b[10]; if (m.b[11] && !boss.furia) { boss.furia = true; banner(boss.b.n, '¡Furia!'); } }
+  } else if (boss) { boss = null; $('bossbar').classList.add('hidden'); setMusic(DUN ? 'mazmorra' : ZONES[ZK[Math.max(0, curZone)]] ? ZONES[ZK[Math.max(0, curZone)]].mus : 'pueblo'); }
+  // proyectiles: los míos quedan, los del anfitrión se reemplazan
+  projs = projs.filter(p => p.owner === 'p').concat((m.pr || []).map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4], col: a[5], owner: a[6] ? 'e' : 'x', life: .4, dmg: 0 })));
+  // botín
+  const od = new Map(drops.map(d => [d.nid, d]));
+  drops = (m.dr || []).filter(a => !CO.pend[a[0]] && (a[3] !== 'item' || ITEMS[a[4]])).map(a => {
+    let d = od.get(a[0]); if (!d) { d = { nid: a[0], x: a[1], y: a[2], kind: a[3], t: 0, z: 0, vz: 0 }; if (a[3] === 'gold') d.v = a[4]; else if (a[3] === 'item') d.id = a[4]; }
+    else if (!d.req) { d.x = a[1]; d.y = a[2]; }
+    return d;
+  });
+  for (const [x, y, txt, col] of m.fx || []) _num(x, y, String(txt).slice(0, 8), col);
+  for (const [x, y] of m.br || []) if (inb(x, y) && O[idx(x, y)] === 21) { O[idx(x, y)] = 0; burst(x * 16 + 8, y * 16 + 8, '#a06a34', 14, 70); }
+}
+// ---------- cada cuadro ----------
+function coopFrame(dt) {
+  const q = CO.R; if (!q) return;
+  const k = 1 - Math.exp(-dt * 14);
+  q.x += (q.tx - q.x) * k; q.y += (q.ty - q.y) * k;
+  if (q.moving && q.roll <= 0) { q.ft += dt * 9; q.fr = (q.ft | 0) % 4; } else { q.fr = 0; q.ft = 0; }
+  if (q.swing) { q.swing.t += dt; if (q.swing.t >= q.swing.dur) q.swing = null; }
+  q.inv -= dt; q.hurt -= dt;
+  if (CO.role === 'guest') {
+    if (CO.htime != null) CO.htime += dt;
+    for (const e of enemies) {
+      e.t += dt; e.hurt -= dt; if (e.tx == null) continue;
+      if (dist(e.x, e.y, e.tx, e.ty) > 64) { e.x = e.tx; e.y = e.ty; } else { e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; }
+      if (Math.abs(e.tx - e.x) > 1) e.face = e.tx < e.x ? -1 : 1;
+    }
+    if (boss && boss.tx != null) {
+      boss.t += dt; boss.hurt -= dt;
+      if (dist(boss.x, boss.y, boss.tx, boss.ty) > 80) { boss.x = boss.tx; boss.y = boss.ty; } else { boss.x += (boss.tx - boss.x) * k; boss.y += (boss.ty - boss.y) * k; }
+      if (boss.b.kind === 'serpent') { boss.trail.unshift([boss.x, boss.y]); if (boss.trail.length > 60) boss.trail.pop(); }
+      if (boss.hp > 0) setW('bossF', boss.hp / boss.max);
+    }
+  }
+}
+function coopHud() {
+  const box = $('coopHud'), tag = $('coTag'), q = CO.on && CO.R;
+  box.classList.toggle('hidden', !q); if (!q) { tag.classList.add('hidden'); return; }
+  setTxt('coopHud', q.n + ' · Nv ' + q.lv + ' · ' + (q.dead ? 'caído' : q.hp + '/' + q.mh));
+  const sx = innerWidth / view.w, sy = innerHeight / view.h, X = (q.x - cam.x) * sx, Y = (q.y - 30 - cam.y) * sy;
+  const vis = X > -40 && X < innerWidth + 40 && Y > -20 && Y < innerHeight + 20 && !menuOpen;
+  tag.classList.toggle('hidden', !vis);
+  if (vis) { setTxt('coTag', q.n); tag.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px) translate(-50%,-100%)`; }
 }
 // ================= audio 8 bits =================
 const AU = { ctx: null, music: true, sfx: true, mg: null, sg: null, cur: null, want: null, step: 0, nextT: 0, tracks: {}, nb: null };
@@ -1622,6 +1954,7 @@ function hud(dt) {
   if (boss) setW('bossF', boss.hp / boss.max);
   const hint = $('hint'); const showH = !touchUI && P.near && !paused; if (showH) setTxt('hint', 'Pulsa E o Espacio: ' + P.near.label); hint.classList.toggle('hidden', !showH);
   miniT -= dt; if (miniT <= 0) { miniT = .25; drawMini(); }
+  coopHud();
 }
 let dq = [], dEnd = null, dlgOpen = false;
 function dialog(pages, onEnd) { dq = pages.slice(); dEnd = onEnd || null; dlgOpen = true; input.atkHeld = false; showPage(); updPause(); }
@@ -1637,7 +1970,7 @@ $('dlg').addEventListener('click', advDialog);
 // ================= menú =================
 let menuOpen = false, mTab = 'armas', menuW = 0, treeType = 'espada', menuNode = null, delArm = false;
 function updPause() { paused = !started || menuOpen || dlgOpen; }
-function tabs() { const t = [['armas', 'Armas'], ['arbol', 'Árbol'], ['bolsa', 'Bolsa'], ['heroe', 'Héroe'], ['mapa', 'Mapa']]; if (curZone === 0) t.push(['tienda', 'Tienda']); t.push(['ajustes', 'Ajustes']); return t; }
+function tabs() { const t = [['armas', 'Armas'], ['arbol', 'Árbol'], ['bolsa', 'Bolsa'], ['heroe', 'Héroe'], ['mapa', 'Mapa']]; if (curZone === 0) t.push(['tienda', 'Tienda']); t.push(['coop', 'Cooperativo'], ['ajustes', 'Ajustes']); return t; }
 function openMenu(tab) {
   if (!started || P.dead) return; menuOpen = true; input.atkHeld = false; if (tab) mTab = tab; if (mTab === 'tienda' && curZone !== 0) mTab = 'armas';
   menuW = clamp(menuW, 0, S.weapons.length - 1); if (tab === 'arbol' || !menuNode) { treeType = node(S.weapons[menuW]).type; menuNode = S.weapons[menuW].id; }
@@ -1726,7 +2059,7 @@ function tabAjustes() {
 }
 function renderMenu() {
   $('tabs').innerHTML = tabs().map(([k, n]) => `<button class="${k === mTab ? 'on' : ''}" data-a="tab:${k}">${n}</button>`).join('');
-  const f = { armas: tabArmas, arbol: tabArbol, bolsa: tabBolsa, heroe: tabHeroe, mapa: tabMapa, tienda: tabTienda, ajustes: tabAjustes }[mTab] || tabArmas;
+  const f = { armas: tabArmas, arbol: tabArbol, bolsa: tabBolsa, heroe: tabHeroe, mapa: tabMapa, tienda: tabTienda, coop: tabCoop, ajustes: tabAjustes }[mTab] || tabArmas;
   const body = $('mBody'), st = body.scrollTop, tw = body.querySelector('.treewrap'), tsl = tw ? tw.scrollLeft : 0, tst = tw ? tw.scrollTop : 0;
   body.innerHTML = f(); body.scrollTop = st; const tw2 = body.querySelector('.treewrap'); if (tw2) { tw2.scrollLeft = tsl; tw2.scrollTop = tst; }
   if (mTab === 'mapa') drawBigMap();
@@ -1750,6 +2083,7 @@ function menuAct(a) {
   else if (k === 'sfxt') { AU.sfx = !AU.sfx; setAudioPrefs(); }
   else if (k === 'save') { saveGame(); toast('Partida guardada'); }
   else if (k === 'eco') { PERF.eco = !PERF.eco; try { localStorage.setItem('ecosAlba_perf', JSON.stringify(PERF)); } catch (e) { } resize(); snapCam(); }
+  else if (k === 'coop') coopAct(v);
   else if (k === 'del') delArm = true;
   else if (k === 'del2') { try { localStorage.removeItem(SKEY); localStorage.removeItem(OLDKEY); } catch (e) { } location.reload(); return; }
   renderMenu();
@@ -1790,6 +2124,7 @@ function enableTouch() { if (touchUI) return; touchUI = true; if (started) $('to
 if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) touchUI = true;
 const KEYMAP = { Space: 'atk', KeyJ: 'atk', KeyE: 'atk', Enter: 'atk', KeyK: 'roll', ShiftLeft: 'roll', ShiftRight: 'roll', KeyL: 'roll', KeyQ: 'pot' };
 addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) { if (e.code === 'Enter') e.target.blur(); return; }
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
   auInit();
   if (dlgOpen) { if (['Space', 'Enter', 'KeyJ', 'KeyE'].includes(e.code) && !e.repeat) advDialog(); return; }
@@ -1834,12 +2169,21 @@ function frame(ts) {
   if (PERF.eco && ts - last < 30) return;
   const raw = (ts - last) / 1000 || 0, dt = Math.min(PERF.eco ? .07 : .05, raw); last = ts; T += dt;
   if (started && !paused && !PERF.eco && !fpsHint && raw > 0 && raw < 1) { fpsAcc += raw; fpsN++; if (fpsN >= 240) { if (fpsAcc / fpsN > .026) { fpsHint = true; toast('Si el juego va lento, activa Ahorro de batería en Menú, Ajustes'); } fpsAcc = 0; fpsN = 0; } }
+  const guest = CO.on && CO.role === 'guest', sim = started && (!paused || (CO.on && CO.role === 'host'));
+  if (started && !paused) { S.time += dt; updPlayer(dt); }
+  if (sim) {
+    if (!guest) {
+      for (const e of enemies) if (!e.dead) updEnemy(e, dt);
+      enemies = enemies.filter(e => !e.dead);
+      if (boss) updBoss(boss, dt);
+      separate();
+    }
+    updProjs(dt); updDrops(dt);
+    if (!guest) { spawnMgr(dt); bossMgr(); }
+  }
+  if (CO.on) coopFrame(dt);
   if (started && !paused) {
-    S.time += dt; updPlayer(dt);
-    for (const e of enemies) if (!e.dead) updEnemy(e, dt);
-    enemies = enemies.filter(e => !e.dead);
-    if (boss) updBoss(boss, dt);
-    separate(); updProjs(dt); updDrops(dt); spawnMgr(dt); bossMgr(); zoneCheck(); updNpcs(dt);
+    zoneCheck(); updNpcs(dt);
     expT -= dt; if (expT <= 0) { expT = .5; explore(); }
     saveT += dt; if (saveT > 60) { saveT = 0; saveGame(); }
   }

@@ -63,7 +63,7 @@ function render() {
     else { const it = ITEMS[d.id], col = it.mat ? matCol(it.mat) : '#ff8a7a'; R(x - 3, y - 7 - z + bob, 6, 6, '#1a1410'); R(x - 2, y - 6 - z + bob, 4, 4, col); R(x - 2, y - 6 - z + bob, 1, 1, '#fff'); if ((T * 4 | 0) % 2) R(x + 2, y - 8 - z + bob, 1, 1, '#fff'); }
   }
   // entidades y objetos ordenados por profundidad
-  const ents = npcs.slice(); for (const e of enemies) ents.push(e); if (boss) ents.push(boss); if (started) ents.push(P);
+  const ents = npcs.slice(); for (const e of enemies) ents.push(e); if (boss) ents.push(boss); if (started) ents.push(P); if (started && CO.on && CO.R) ents.push(CO.R);
   ents.sort((a, b) => a.y - b.y);
   let k = 0;
   for (let ty = ty0; ty <= ty1; ty++) {
@@ -73,6 +73,7 @@ function render() {
   }
   while (k < ents.length) { const e = ents[k++]; if (e.x > cx - 90 && e.x < cx + vw + 90 && e.y > cy - 40 && e.y < cy + vh + 140) drawEnt(e); }
   // proyectiles
+  if (CO.on && CO.R && CO.R.pr) for (const [x, y, col, r] of CO.R.pr) { ctx.globalAlpha = .35; pell(x, y, r + 2, r + 2, col); ctx.globalAlpha = 1; pell(x, y, r, r, col); LIGHTS.push([x, y, 20]); }
   for (const p of projs) { ctx.globalAlpha = .35; pell(p.x, p.y, p.r + 2, p.r + 2, p.col); ctx.globalAlpha = 1; pell(p.x, p.y, p.r, p.r, p.col); R(p.x - 1, p.y - 1, 2, 2, '#ffffff'); LIGHTS.push([p.x, p.y, 20]); }
   for (const p of parts) { ctx.globalAlpha = clamp(p.life / p.max * 1.5, 0, 1); R(p.x, p.y, p.sz, p.sz, p.col); }
   ctx.globalAlpha = 1;
@@ -85,7 +86,7 @@ function render() {
   drawLight(cx, cy);
 }
 function drawEnt(e) {
-  if (e === P) { drawPlayer(); return; }
+  if (e === P || (CO.R && e === CO.R)) { drawPlayer(e); return; }
   if (e.npc) { pell(e.x, e.y, 4, 1, 'rgba(0,0,0,.28)'); if (PERF.eco) hum(e.x, e.y, e.dir, e.fr, e.pal, false, { noShadow: 1 }); else outlined(e.x, e.y, 40, () => hum(e.x, e.y, e.dir, e.fr, e.pal, false)); return; }
   if (e.boss) { pell(e.x, e.y, e.r, 3, 'rgba(0,0,0,.32)'); outlined(e.x, e.y, 128, () => drawBoss(e), e.st === 'charge' && e.wt > 0 && (T * 12 | 0) % 2 ? .7 : 1); return; }
   const sz = e.elite || e.k === 'yeti' || e.k === 'golem' || e.k === 'armadura' ? 64 : 44;
@@ -120,24 +121,24 @@ function drawObj(o, tx, ty) {
   ctx.drawImage(s.c, X + s.dx, Y + s.dy);
   if (o === 15) { ctx.globalAlpha = .18 + Math.sin(T * 3 + tx) * .06; pell(X + 8, Y + 6, 10, 8, '#7fe7ff'); ctx.globalAlpha = 1; }
 }
-function drawHeld(w, x, y) {
-  const n = node(w), sp = wSprite(w.id), [ax, ay] = WANCH[n.type], dir = P.dir;
-  const hx = dir === 0 ? x + 4 : dir === 3 ? x - 4 : dir === 1 ? x - 2 : x + 2, hy = y - 5 - ((P.fr === 1 || P.fr === 3) ? 1 : 0);
+function drawHeld(w, x, y, Q = P) {
+  const n = node(w), sp = wSprite(w.id), [ax, ay] = WANCH[n.type], dir = Q.dir;
+  const hx = dir === 0 ? x + 4 : dir === 3 ? x - 4 : dir === 1 ? x - 2 : x + 2, hy = y - 5 - ((Q.fr === 1 || Q.fr === 3) ? 1 : 0);
   ctx.save(); ctx.translate(hx, hy); if (dir === 1 || dir === 3) ctx.scale(-1, 1); ctx.drawImage(sp, -ax, -ay); ctx.restore();
   if (n.tier >= 3 && (T * 3 | 0) % 3 === 0) parts.push({ x: hx + (rnd() - .5) * 8, y: hy - 6 - rnd() * 6, vx: 0, vy: -10, life: .4, max: .4, col: wColor(w), sz: 1, g: 0 });
 }
-function drawPlayer() {
-  const x = Math.round(P.x), y = Math.round(P.y), w = W();
-  if (P.dead) { pell(x, y, 5, 1, 'rgba(0,0,0,.3)'); R(x - 7, y - 4, 14, 4, HERO.shirt); R(x - 9, y - 5, 5, 5, HERO.skin); R(x - 10, y - 6, 4, 3, HERO.hair); return; }
-  const blink = P.inv > 0 && P.roll <= 0 && (T * 20 | 0) % 2; if (blink) ctx.globalAlpha = .45;
-  if (P.roll > 0) { pell(x, y, 4, 1, 'rgba(0,0,0,.28)'); const a = T * 28; pell(x, y - 5, 5, 4, HERO.shirt); R(x - 2 + Math.cos(a) * 2, y - 7 + Math.sin(a) * 2, 3, 3, HERO.hair); R(x - 1 - Math.cos(a) * 2, y - 6 - Math.sin(a) * 2, 3, 2, HERO.acc); }
-  else { pell(x, y, 4, 1, 'rgba(0,0,0,.28)'); outlined(x, y, 48, () => { if (P.dir === 3 && !P.swing) drawHeld(w, x, y); hum(x, y, P.dir, P.fr, HERO, P.hurt > 0); if (P.dir !== 3 && !P.swing) drawHeld(w, x, y); if (P.moving) { const sx = P.dir === 1 ? x + 4 : P.dir === 2 ? x - 5 : x + 3; R(sx, y - 9 - (P.fr % 2), 2, 1, HERO.acc); R(sx + (P.dir === 1 ? 1 : -1), y - 8, 1, 1, HERO.acc); } }); }
+function drawPlayer(Q = P) {
+  const x = Math.round(Q.x), y = Math.round(Q.y), w = Q === P ? W() : Q.w, HERO = Q === P ? HERO1 : HERO2;
+  if (Q.dead) { pell(x, y, 5, 1, 'rgba(0,0,0,.3)'); R(x - 7, y - 4, 14, 4, HERO.shirt); R(x - 9, y - 5, 5, 5, HERO.skin); R(x - 10, y - 6, 4, 3, HERO.hair); return; }
+  const blink = Q.inv > 0 && Q.roll <= 0 && (T * 20 | 0) % 2; if (blink) ctx.globalAlpha = .45;
+  if (Q.roll > 0) { pell(x, y, 4, 1, 'rgba(0,0,0,.28)'); const a = T * 28; pell(x, y - 5, 5, 4, HERO.shirt); R(x - 2 + Math.cos(a) * 2, y - 7 + Math.sin(a) * 2, 3, 3, HERO.hair); R(x - 1 - Math.cos(a) * 2, y - 6 - Math.sin(a) * 2, 3, 2, HERO.acc); }
+  else { pell(x, y, 4, 1, 'rgba(0,0,0,.28)'); outlined(x, y, 48, () => { if (Q.dir === 3 && !Q.swing) drawHeld(w, x, y, Q); hum(x, y, Q.dir, Q.fr, HERO, Q.hurt > 0); if (Q.dir !== 3 && !Q.swing) drawHeld(w, x, y, Q); if (Q.moving) { const sx = Q.dir === 1 ? x + 4 : Q.dir === 2 ? x - 5 : x + 3; R(sx, y - 9 - (Q.fr % 2), 2, 1, HERO.acc); R(sx + (Q.dir === 1 ? 1 : -1), y - 8, 1, 1, HERO.acc); } }); }
   // bufanda al viento
   ctx.globalAlpha = 1;
-  if (P.swing) drawSwing(P.swing, x, y - 7);
+  if (Q.swing) drawSwing(Q.swing, x, y - 7, w);
 }
-function drawSwing(sw, cx, cy) {
-  const p = sw.t / sw.dur, e = 1 - Math.pow(1 - p, 2.2), wt = WTYPES[sw.type], w = W(), sp = wSprite(w.id), [ax, ay] = WANCH[sw.type], tier = node(w).tier;
+function drawSwing(sw, cx, cy, w = W()) {
+  const p = sw.t / sw.dur, e = 1 - Math.pow(1 - p, 2.2), wt = WTYPES[sw.type], sp = wSprite(w.id), [ax, ay] = WANCH[sw.type], tier = node(w).tier;
   if (sw.type === 'espada' || sw.type === 'hacha') {
     const rad = (sw.type === 'hacha' ? 18 : 16) + tier, th = (sw.type === 'hacha' ? 4 : 3) + (tier >> 1), a0 = sw.ang - wt.arc / 2, aEnd = a0 + wt.arc * e, aStart = Math.max(a0, aEnd - wt.arc * .8);
     ctx.globalAlpha = 1 - p * .5;
@@ -231,7 +232,7 @@ function genLightSprites() {
 }
 function dayState() {
   if (!S) return { a: 0, c: '#000' };
-  const t = (S.time / 600 + .3) % 1; // 10 minutos por día
+  const t = ((CO.on && CO.role === 'guest' && CO.htime != null ? CO.htime : S.time) / 600 + .3) % 1; // 10 minutos por día
   if (t < .5) { NIGHT = 0; return { a: 0, c: '#000' }; }
   if (t < .6) { const k = (t - .5) / .1; NIGHT = k * .5; return { a: k * .3, c: '#3a1a40' }; }
   if (t < .88) { NIGHT = 1; return { a: .55, c: '#0a1030' }; }
@@ -248,6 +249,7 @@ function drawLight(cx, cy) {
     dctx.globalCompositeOperation = 'destination-out';
     const hole = (x, y, r) => { if (x < -r || y < -r || x > vw + r || y > vh + r) return; dctx.drawImage(LSPR, x - r, y - r, r * 2, r * 2); };
     hole(P.x - cx, P.y - 8 - cy, (curZone === 6 ? 95 : curZone === 4 ? 115 : 70) + Math.sin(T * 4) * 2);
+    if (CO.on && CO.R) hole(CO.R.x - cx, CO.R.y - 8 - cy, (curZone === 6 ? 80 : 60) + Math.sin(T * 4 + 1) * 2);
     for (const [x, y, r] of LIGHTS) hole(x - cx, y - cy, r);
     if (curZone === 4) { const tx0 = Math.floor(cx / 16), ty0 = Math.floor(cy / 16); for (let ty = ty0; ty <= ty0 + vh / 16 + 1; ty++) for (let tx = tx0; tx <= tx0 + vw / 16 + 1; tx++) { if (!inb(tx, ty)) continue; const i = idx(tx, ty); if (O[i] === 15) hole(tx * 16 + 8 - cx, ty * 16 + 4 - cy, 34); else if (G[i] === 12 && (tx + ty) % 3 === 0) hole(tx * 16 + 8 - cx, ty * 16 + 8 - cy, 30); } }
     if (boss) hole(boss.x - cx, boss.y - 12 - cy, 50);
@@ -280,12 +282,13 @@ function explore() {
 function applyFog() { const f = fogC.getContext('2d'); f.globalCompositeOperation = 'source-over'; f.fillStyle = '#05080a'; f.fillRect(0, 0, MW, WH); const s = S.explored; for (let i = 0; i < s.length; i++) if (s[i] === '1') f.clearRect((i % CHW) * 8, (i / CHW | 0) * 8, 8, 8); }
 function drawMini() {
   const mc = $('mini').getContext('2d'); const px = P.x / 16, py = P.y / 16;
-  if (DUN) { mc.fillStyle = '#0a0604'; mc.fillRect(0, 0, 96, 72); const sx = Math.round(px - 48), sy = Math.round(py - 36); for (let y = 0; y < 72; y++) for (let x = 0; x < 96; x++) { const X = sx + x, Y = sy + y; if (!inb(X, Y) || Y < WH || Math.hypot(X - px, Y - py) > 22) continue; const i = idx(X, Y); if (G[i] === 16) { mc.fillStyle = O[i] === 19 ? '#7de38f' : O[i] === 20 ? '#ffcf4a' : '#6e6258'; mc.fillRect(x, y, 1, 1); } } for (const e of enemies) { if (dist(e.x, e.y, P.x, P.y) < 22 * 16) { mc.fillStyle = e.key || e.elite ? '#ffcf4a' : '#ff4a3a'; mc.fillRect(Math.round(e.x / 16 - sx) - 1, Math.round(e.y / 16 - sy) - 1, 2, 2); } } mc.fillStyle = '#ffffff'; mc.fillRect(47, 35, 3, 3); return; }
+  if (DUN) { mc.fillStyle = '#0a0604'; mc.fillRect(0, 0, 96, 72); const sx = Math.round(px - 48), sy = Math.round(py - 36); for (let y = 0; y < 72; y++) for (let x = 0; x < 96; x++) { const X = sx + x, Y = sy + y; if (!inb(X, Y) || Y < WH || Math.hypot(X - px, Y - py) > 22) continue; const i = idx(X, Y); if (G[i] === 16) { mc.fillStyle = O[i] === 19 ? '#7de38f' : O[i] === 20 ? '#ffcf4a' : '#6e6258'; mc.fillRect(x, y, 1, 1); } } for (const e of enemies) { if (dist(e.x, e.y, P.x, P.y) < 22 * 16) { mc.fillStyle = e.key || e.elite ? '#ffcf4a' : '#ff4a3a'; mc.fillRect(Math.round(e.x / 16 - sx) - 1, Math.round(e.y / 16 - sy) - 1, 2, 2); } } mc.fillStyle = '#ffffff'; mc.fillRect(47, 35, 3, 3); if (CO.on && CO.R) { mc.fillStyle = '#9fe0ff'; mc.fillRect(Math.round(CO.R.x / 16 - sx) - 1, Math.round(CO.R.y / 16 - sy) - 1, 3, 3); } return; }
   mc.fillStyle = '#000'; mc.fillRect(0, 0, 96, 72);
   const sx = clamp(Math.round(px - 48), 0, MW - 96), sy = clamp(Math.round(py - 36), 0, WH - 72);
   mc.drawImage(mapC, sx, sy, 96, 72, 0, 0, 96, 72); mc.drawImage(fogC, sx, sy, 96, 72, 0, 0, 96, 72);
   for (const e of ENTR) { const x = e.x - sx, y = e.y - sy; if (x >= 0 && y >= 0 && x < 96 && y < 72) { mc.fillStyle = S.bosses[BOSSES[e.z - 1].id] ? '#7de38f' : '#c084ff'; mc.fillRect(x - 1, y - 1, 3, 3); } }
   GATES.forEach((g, k) => { if (!S.bosses[BOSSES[k].id]) { mc.fillStyle = '#ff4a3a'; mc.fillRect(g.x - sx - 1, g.y - sy - 1, 3, 3); } });
   for (const t of TOWNS) { mc.fillStyle = '#ffcf4a'; mc.fillRect(t.x - sx - 1, t.y - sy - 1, 3, 3); }
+  if (CO.on && CO.R && CO.R.y < WH * 16) { mc.fillStyle = '#9fe0ff'; mc.fillRect(clamp(Math.round(CO.R.x / 16 - sx), 1, 94) - 1, clamp(Math.round(CO.R.y / 16 - sy), 1, 70) - 1, 3, 3); }
   mc.fillStyle = (T * 4 | 0) % 2 ? '#ffffff' : '#ff8a3d'; mc.fillRect(Math.round(px - sx) - 1, Math.round(py - sy) - 1, 3, 3);
 }

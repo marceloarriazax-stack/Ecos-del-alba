@@ -27,6 +27,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .xp{height:7px}.wxp{height:7px}
 #hW{display:flex;justify-content:space-between;gap:6px;color:var(--acc);font-weight:600}
 #hWn{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#coopHud{color:#9fe0ff;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#coTag{position:fixed;left:0;top:0;pointer-events:none;color:#9fe0ff;font-size:13px;font-weight:700;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;white-space:nowrap}
+#mBody input{user-select:text;-webkit-user-select:text;touch-action:manipulation}
 #hudR{display:grid;gap:4px;justify-items:end}
 #hGold{background:#0c141acc;border:2px solid #f0dfae88;padding:2px 8px;font-weight:700;color:var(--acc);font-size:14px}
 #mini{width:96px;height:72px;border:2px solid #f0dfae88;image-rendering:pixelated;background:#000}
@@ -125,6 +128,7 @@ h3{margin:12px 0 6px;font-size:17px;color:#fff6d8}
     <div class="bar xp"><i id="xpF"></i></div>
     <div id="hW"><span id="hWn">Espada de Rama</span><span id="hWl">Nv 1</span></div>
     <div class="bar wxp"><i id="wxpF"></i></div>
+    <div id="coopHud" class="hidden"></div>
   </div>
   <div id="hudR"><button id="menuBtn">Menú</button><span id="hGold">0 oro</span><canvas id="mini" width="96" height="72"></canvas></div>
 </div>
@@ -132,6 +136,7 @@ h3{margin:12px 0 6px;font-size:17px;color:#fff6d8}
 <div id="banner"></div>
 <div id="toasts"></div>
 <div id="hint" class="hidden"></div>
+<div id="coTag" class="hidden"></div>
 <div id="touch" class="hidden">
   <div id="joyZone"></div><div id="joy"><div id="knob"></div></div>
   <button class="tb" id="bA">Atacar</button>
