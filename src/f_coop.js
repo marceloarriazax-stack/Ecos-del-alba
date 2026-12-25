@@ -4,11 +4,11 @@
 const HERO2 = { skin: '#d9a27a', hair: '#2a1a12', shirt: '#7a4fb0', acc: '#ffd24a', belt: '#3a2a22', pants: '#4a3b2b', boots: '#3a2a22', spike: 1, cape: '#2f6fa8' };
 const CODECH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', PEER_PRE = 'ecosdelalba-';
 const PEER_SRC = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'];
-const CO = { on: false, role: null, st: 'idle', err: '', peer: null, conn: null, code: '', codeIn: '', name: '', R: null, pb: {}, pend: {}, fx: [], br: [], muteFx: false, swId: 0, htime: null, lastRx: 0, timer: 0, tries: 0, joinT: 0 };
+const CO = { RM: null, on: false, role: null, st: 'idle', err: '', peer: null, conn: null, code: '', codeIn: '', name: '', R: null, pb: {}, pend: {}, fx: [], br: [], muteFx: false, swId: 0, htime: null, lastRx: 0, timer: 0, tries: 0, joinT: 0 };
 try { CO.name = localStorage.getItem('ecosAlba_name') || ''; } catch (e) { }
 const coopR = () => CO.on && CO.role === 'host' && CO.R ? CO.R : null;
 function coopName() { return (CO.name || '').trim().slice(0, 12) || (CO.role === 'host' ? 'Jugador 1' : 'Jugador 2'); }
-function tgFor(e) { const q = coopR(); if (!q || q.dead) return P; if (P.dead) return q; return dist(e.x, e.y, q.x, q.y) < dist(e.x, e.y, P.x, P.y) ? q : P; }
+function tgFor(e) { if (e.tUntil > T && e.tBy && e.tBy === MIN && MIN) return MIN; const q = coopR(); if (!q || q.dead) return P; if (P.dead) return q; return dist(e.x, e.y, q.x, q.y) < dist(e.x, e.y, P.x, P.y) ? q : P; }
 function tgList() { const q = coopR(); return q && !q.dead ? [P, q] : [P]; }
 function hurtTG(dmg, fx, fy, q) { q = q || TG; if (q === P) hurtPlayer(dmg, fx, fy); else coopHurtR(dmg, fx, fy); }
 function coopHurtR(dmg, fx, fy) {
@@ -90,7 +90,7 @@ function coopStart(m) {
 }
 function coopEnd(msg) {
   const wasGuest = CO.role === 'guest', name = CO.R ? CO.R.n : 'Tu compañero';
-  coopClose(); CO.on = false; CO.R = null; CO.pb = {}; CO.pend = {}; CO.fx = []; CO.br = []; CO.htime = null; CO.st = 'idle'; CO.err = msg || ''; CO.role = null;
+  coopClose(); CO.on = false; CO.R = null; CO.RM = null; CO.pb = {}; CO.pend = {}; CO.fx = []; CO.br = []; CO.htime = null; CO.st = 'idle'; CO.err = msg || ''; CO.role = null;
   if (wasGuest) {
     if (DUN) { P.x = DUN.ret[0]; P.y = DUN.ret[1]; DUN = null; }
     enemies = []; projs = []; drops = []; boss = null; $('bossbar').classList.add('hidden');
@@ -145,6 +145,7 @@ function myState() {
   const w = W(), sw = P.swing;
   const o = { t: 'st', x: Math.round(P.x), y: Math.round(P.y), d: P.dir, m: P.moving ? 1 : 0, dd: P.dead ? 1 : 0, i: P.inv > 0 ? 1 : 0, ro: P.roll > 0 ? 1 : 0, h: P.hurt > 0 ? 1 : 0, w: { id: w.id, s: w.s }, hp: Math.max(0, Math.ceil(S.hp)), mh: maxHp(), lv: S.lvl, n: coopName() };
   if (sw) o.sw = [sw.type, Math.round(sw.ang * 100) / 100, sw.col, sw.dur, CO.swId];
+  if (MIN) o.mi = [MIN.f, Math.round(MIN.x), Math.round(MIN.y), MIN.face, MIN.atkT > 0 ? 1 : 0, Math.round(MIN.z || 0), MIN.fr || 0];
   if (CO.role === 'guest') { o.pb = Object.keys(S.bosses); const pr = projs.filter(p => p.owner === 'p'); if (pr.length) o.pr = pr.slice(0, 8).map(p => [Math.round(p.x), Math.round(p.y), p.col, p.r]); }
   return o;
 }
@@ -155,6 +156,7 @@ function readState(m) {
   if (m.w && WEAP[m.w.id]) q.w = m.w; q.hp = m.hp; q.mh = m.mh; q.lv = m.lv; if (m.n) q.n = String(m.n).slice(0, 12);
   if (m.sw && m.sw[4] !== q.swId && WTYPES[m.sw[0]]) { q.swId = m.sw[4]; q.swing = { type: m.sw[0], ang: m.sw[1], col: m.sw[2], dur: m.sw[3], t: 0 }; }
   q.pr = m.pr || null;
+  if (m.mi && MF[m.mi[0]]) { const a = m.mi; let r = CO.RM; if (!r || dist(r.x, r.y, a[1], a[2]) > 120) r = CO.RM = { isMin: true, x: a[1], y: a[2], t: 0 }; r.f = a[0]; r.tx = a[1]; r.ty = a[2]; r.face = a[3]; r.atkT = a[4] ? .15 : 0; r.z = a[5]; r.fr = a[6]; } else CO.RM = null;
   if (CO.role === 'host' && m.pb) setPB(m.pb);
 }
 function snapshot() {
@@ -202,7 +204,7 @@ function onMsg(m) {
   }
   // invitado
   if (t === 'hurt') { if (!P.dead) hurtPlayer(+m.d || 1, +m.fx || P.x, +m.fy || P.y); }
-  else if (t === 'kill') { const xp = Math.max(0, m.xp | 0); addXP(xp); addWXP(W(), Math.round(xp * .8)); S.kills++; }
+  else if (t === 'kill') { const xp = Math.max(0, m.xp | 0); addXP(xp); addWXP(W(), Math.round(xp * .8)); addMXP(Math.round(xp * .6)); S.kills++; }
   else if (t === 'got') guestGot(m);
   else if (t === 'gone') delete CO.pend[m.id];
   else if (t === 'boss') guestBoss(m.id);
@@ -280,6 +282,7 @@ function coopFrame(dt) {
   if (q.moving && q.roll <= 0) { q.ft += dt * 9; q.fr = (q.ft | 0) % 4; } else { q.fr = 0; q.ft = 0; }
   if (q.swing) { q.swing.t += dt; if (q.swing.t >= q.swing.dur) q.swing = null; }
   q.inv -= dt; q.hurt -= dt;
+  const r = CO.RM; if (r) { r.t += dt; r.x += (r.tx - r.x) * k; r.y += (r.ty - r.y) * k; }
   if (CO.role === 'guest') {
     if (CO.htime != null) CO.htime += dt;
     for (const e of enemies) {

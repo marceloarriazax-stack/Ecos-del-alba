@@ -27,6 +27,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .xp{height:7px}.wxp{height:7px}
 #hW{display:flex;justify-content:space-between;gap:6px;color:var(--acc);font-weight:600}
 #hWn{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#mHud{color:#d59cff;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#mHud:empty{display:none}
+.mtree{display:flex;gap:14px;align-items:center;min-width:560px}.mcol{display:grid;gap:8px}
+.mnode{position:relative;width:170px;min-height:52px;padding:4px 6px 4px 44px;background:#1c2626;border:2px solid #55606066;text-align:left;font-size:12px;line-height:1.2;color:#8f9a96}
+.mnode img{position:absolute;left:3px;top:6px;width:40px;height:40px;image-rendering:pixelated}.mnode b{display:block;font-size:13px;color:#c5ccc8}
+.mnode.seen{border-color:#f0dfaeaa;color:#d8d0b8}.mnode.seen b{color:#fff6d8}.mnode.cur{border-color:var(--acc);background:#3a3015;box-shadow:0 0 0 2px var(--acc);color:#fff}.mnode.ok{border-color:var(--ok);background:#163a22;box-shadow:0 0 10px var(--ok)}.mnode.next{border-color:#7fb3ff;background:#18243a}.mnode.pick{outline:3px solid #fff;outline-offset:1px}
 #coopHud{color:#9fe0ff;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #coTag{position:fixed;left:0;top:0;pointer-events:none;color:#9fe0ff;font-size:13px;font-weight:700;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;white-space:nowrap}
 #mBody input{user-select:text;-webkit-user-select:text;touch-action:manipulation}
@@ -128,6 +133,7 @@ h3{margin:12px 0 6px;font-size:17px;color:#fff6d8}
     <div class="bar xp"><i id="xpF"></i></div>
     <div id="hW"><span id="hWn">Espada de Rama</span><span id="hWl">Nv 1</span></div>
     <div class="bar wxp"><i id="wxpF"></i></div>
+    <div id="mHud"></div>
     <div id="coopHud" class="hidden"></div>
   </div>
   <div id="hudR"><button id="menuBtn">Menú</button><span id="hGold">0 oro</span><canvas id="mini" width="96" height="72"></canvas></div>

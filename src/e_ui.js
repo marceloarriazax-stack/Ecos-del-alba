@@ -101,6 +101,7 @@ function hud(dt) {
   const hint = $('hint'); const showH = !touchUI && P.near && !paused; if (showH) setTxt('hint', 'Pulsa E o Espacio: ' + P.near.label); hint.classList.toggle('hidden', !showH);
   miniT -= dt; if (miniT <= 0) { miniT = .25; drawMini(); }
   coopHud();
+  { const m = curMin(); setTxt('mHud', m ? MF[m.f].n + ' · Nv ' + m.lvl : ''); }
 }
 let dq = [], dEnd = null, dlgOpen = false;
 function dialog(pages, onEnd) { dq = pages.slice(); dEnd = onEnd || null; dlgOpen = true; input.atkHeld = false; showPage(); updPause(); }
@@ -116,7 +117,7 @@ $('dlg').addEventListener('click', advDialog);
 // ================= menú =================
 let menuOpen = false, mTab = 'armas', menuW = 0, treeType = 'espada', menuNode = null, delArm = false;
 function updPause() { paused = !started || menuOpen || dlgOpen; }
-function tabs() { const t = [['armas', 'Armas'], ['arbol', 'Árbol'], ['bolsa', 'Bolsa'], ['heroe', 'Héroe'], ['mapa', 'Mapa']]; if (curZone === 0) t.push(['tienda', 'Tienda']); t.push(['coop', 'Cooperativo'], ['ajustes', 'Ajustes']); return t; }
+function tabs() { const t = [['armas', 'Armas'], ['arbol', 'Árbol'], ['esp', 'Espíritus'], ['bolsa', 'Bolsa'], ['heroe', 'Héroe'], ['mapa', 'Mapa']]; if (curZone === 0) t.push(['tienda', 'Tienda']); t.push(['coop', 'Cooperativo'], ['ajustes', 'Ajustes']); return t; }
 function openMenu(tab) {
   if (!started || P.dead) return; menuOpen = true; input.atkHeld = false; if (tab) mTab = tab; if (mTab === 'tienda' && curZone !== 0) mTab = 'armas';
   menuW = clamp(menuW, 0, S.weapons.length - 1); if (tab === 'arbol' || !menuNode) { treeType = node(S.weapons[menuW]).type; menuNode = S.weapons[menuW].id; }
@@ -205,7 +206,7 @@ function tabAjustes() {
 }
 function renderMenu() {
   $('tabs').innerHTML = tabs().map(([k, n]) => `<button class="${k === mTab ? 'on' : ''}" data-a="tab:${k}">${n}</button>`).join('');
-  const f = { armas: tabArmas, arbol: tabArbol, bolsa: tabBolsa, heroe: tabHeroe, mapa: tabMapa, tienda: tabTienda, coop: tabCoop, ajustes: tabAjustes }[mTab] || tabArmas;
+  const f = { armas: tabArmas, arbol: tabArbol, bolsa: tabBolsa, heroe: tabHeroe, mapa: tabMapa, tienda: tabTienda, coop: tabCoop, esp: tabEsp, ajustes: tabAjustes }[mTab] || tabArmas;
   const body = $('mBody'), st = body.scrollTop, tw = body.querySelector('.treewrap'), tsl = tw ? tw.scrollLeft : 0, tst = tw ? tw.scrollTop : 0;
   body.innerHTML = f(); body.scrollTop = st; const tw2 = body.querySelector('.treewrap'); if (tw2) { tw2.scrollLeft = tsl; tw2.scrollTop = tst; }
   if (mTab === 'mapa') drawBigMap();
@@ -230,6 +231,7 @@ function menuAct(a) {
   else if (k === 'save') { saveGame(); toast('Partida guardada'); }
   else if (k === 'eco') { PERF.eco = !PERF.eco; try { localStorage.setItem('ecosAlba_perf', JSON.stringify(PERF)); } catch (e) { } resize(); snapCam(); }
   else if (k === 'coop') coopAct(v);
+  else if (k[0] === 'm' && ['msel', 'mlead', 'mfeed', 'mnode', 'mevo'].includes(k)) espAct(k, v);
   else if (k === 'del') delArm = true;
   else if (k === 'del2') { try { localStorage.removeItem(SKEY); localStorage.removeItem(OLDKEY); } catch (e) { } location.reload(); return; }
   renderMenu();
@@ -258,6 +260,7 @@ function sanitize(d) {
   s.eq = clamp(s.eq | 0, 0, s.weapons.length - 1); for (const k in s.inv) if (!ITEMS[k]) delete s.inv[k];
   for (const k of ['dun', 'relics', 'bosses', 'chests', 'seen']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
   s.spawn = clamp(s.spawn | 0, 0, TOWNS.length - 1);
+  if (!Array.isArray(s.minions)) s.minions = []; s.minions = s.minions.filter(m => m && MF[m.f]).map(m => ({ f: m.f, lvl: clamp(m.lvl | 0 || 1, 1, MLVLMAX), xp: Math.max(0, +m.xp || 0) })); if (!s.mseen || typeof s.mseen !== 'object') s.mseen = {}; s.mq = s.minions.length ? clamp(s.mq | 0, 0, s.minions.length - 1) : -1;
   const rg = inb(s.x / 16 | 0, s.y / 16 | 0) && s.y < WH * 16 ? cellReg(s.x / 16 | 0, s.y / 16 | 0) : -1, okReg = rg === 0 || (rg > 0 && s.bosses[BOSSES[rg - 1].id]);
   if (!okReg || !inb(s.x / 16 | 0, s.y / 16 | 0) || s.y >= WH * 16 || solidT(s.x / 16 | 0, s.y / 16 | 0)) { const t = TOWNS[s.spawn]; s.x = t.x * 16 + 8; s.y = (t.y + 2) * 16 + 8; }
   if (false) { s.x = CX * 16 + 8; s.y = (CY + 2) * 16 + 8; }
@@ -316,7 +319,7 @@ function frame(ts) {
   const raw = (ts - last) / 1000 || 0, dt = Math.min(PERF.eco ? .07 : .05, raw); last = ts; T += dt;
   if (started && !paused && !PERF.eco && !fpsHint && raw > 0 && raw < 1) { fpsAcc += raw; fpsN++; if (fpsN >= 240) { if (fpsAcc / fpsN > .026) { fpsHint = true; toast('Si el juego va lento, activa Ahorro de batería en Menú, Ajustes'); } fpsAcc = 0; fpsN = 0; } }
   const guest = CO.on && CO.role === 'guest', sim = started && (!paused || (CO.on && CO.role === 'host'));
-  if (started && !paused) { S.time += dt; updPlayer(dt); }
+  if (started && !paused) { S.time += dt; updPlayer(dt); updMinion(dt); }
   if (sim) {
     if (!guest) {
       for (const e of enemies) if (!e.dead) updEnemy(e, dt);
@@ -352,7 +355,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sav
 function beginPlay(save) {
   auInit();
   S = save || newSave(); DUN = null; P.x = S.x; P.y = S.y; P.dead = false; P.inv = 1; S.hp = clamp(S.hp, 1, maxHp());
-  applyGates(); applyFog(); explore(); started = true; curZone = -1; enemies = []; projs = []; drops = []; boss = null;
+  applyGates(); applyFog(); explore(); started = true; curZone = -1; enemies = []; projs = []; drops = []; boss = null; MIN = null;
+  BOSSES.forEach((b, k) => { if (MBOSS[k] && S.bosses[b.id] && giveMin(MBOSS[k], true)) setTimeout(() => toast(MF[MBOSS[k] + '0'].n + ' se unió a ti por vencer a ' + b.n + '. Míralo en Menú, Espíritus', 'evo'), 1500 + k * 600); });
   $('title').classList.add('hidden'); $('hud').classList.remove('hidden'); if (touchUI) $('touch').classList.remove('hidden');
   snapCam(); updPause(); zoneCheck();
   if (!S.intro) {
@@ -364,10 +368,11 @@ function beginPlay(save) {
       ...(S.migrated ? [{ n: 'Anciana Merel', t: 'El valle cambió, pero tú conservas tu nivel, tus armas y tu bolsa. El camino empieza otra vez desde Alba.' }] : []),
       { n: 'Anciana Merel', t: touchUI ? 'Arrastra en la mitad izquierda de la pantalla para moverte. Toca Atacar para golpear, Rodar para esquivar y Poción para curarte.' : 'Muévete con WASD o las flechas. Espacio ataca y sirve para hablar, K o Mayús rueda y Q usa una poción. Tab abre el menú.' },
       { n: 'Anciana Merel', t: 'Tu Espada de Rama crecerá contigo. Habla con Dalia, la herrera, para aprender a hacerla evolucionar.' },
+      { n: 'Anciana Merel', t: 'Y no irás solo: te entrego a Guijarro, un pequeño gólem de piedra. Pelea a tu lado, crece contigo y puede evolucionar. Míralo en Menú, Espíritus.' },
       { n: 'Anciana Merel', t: 'Ten cuidado: los monstruos de ahora no perdonan. Esquiva rodando, cuida tus pociones y repara tu arma antes de que se rompa.' },
     ]);
-    saveGame();
-  }
+    giveMin('golem', true); saveGame();
+  } else if (!S.minions.some(m => MF[m.f].type === 'golem')) setTimeout(() => toast('La Anciana Merel de Alba tiene un regalo para ti', 'evo'), 1200);
 }
 function showEnding() {
   const el = $('ending'); el.classList.remove('hidden');

@@ -24,7 +24,7 @@ const MAXDUR = [70, 95, 125, 160, 220];
 const wMaxDur = w => MAXDUR[node(w).tier];
 function newWeapon(id) { const n = WEAP[id]; return { id, lvl: 1, xp: 0, pm: 0, dur: MAXDUR[n.tier], s: Object.assign({ atq: 0, f: 0, h: 0, r: 0, v: 0, l: 0 }, WSTART[n.type]) }; }
 function newSave() {
-  return { v: 1, x: CX * 16 + 8, y: (CY + 2) * 16 + 8, lvl: 1, xp: 0, hp: 60, gold: 20, weapons: [newWeapon('espada0')], eq: 0, inv: { pocion: 2, polvo: 1 }, dun: {}, relics: {}, spawn: 0, final: false, bosses: {}, chests: {}, seen: { espada0: 1 }, explored: '', time: 0, kills: 0, intro: false, dalia: false, ended: false };
+  return { v: 1, x: CX * 16 + 8, y: (CY + 2) * 16 + 8, lvl: 1, xp: 0, hp: 60, gold: 20, weapons: [newWeapon('espada0')], eq: 0, inv: { pocion: 2, polvo: 1 }, dun: {}, relics: {}, spawn: 0, final: false, bosses: {}, chests: {}, seen: { espada0: 1 }, explored: '', time: 0, kills: 0, intro: false, dalia: false, ended: false, minions: [], mq: -1, mseen: {} };
 }
 // ======= armas =======
 const wNeed = w => Math.floor(28 * Math.pow(w.lvl, 1.55) * (1 + .4 * node(w).tier));
@@ -196,7 +196,7 @@ function killEnemy(e) {
   burst(e.x, e.y - e.r, e.boss ? e.b.col : '#ffffff', e.boss ? 60 : 12, e.boss ? 120 : 60);
   sfx(e.boss ? 'bossdie' : 'die');
   const xp = e.boss ? e.lvl * 45 : Math.round(e.d.xp * (1 + .25 * (e.lvl - 1)) * (e.elite ? 4 : 1));
-  addXP(xp); addWXP(W(), Math.round(xp * .8)); S.kills++; if (CO.on && CO.role === 'host') coopSend({ t: 'kill', xp });
+  addXP(xp); addWXP(W(), Math.round(xp * .8)); addMXP(Math.round(xp * .6)); S.kills++; if (CO.on && CO.role === 'host') coopSend({ t: 'kill', xp });
   if (e.boss) { bossDefeated(e); return; }
   if (e.key) { drops.push({ x: e.x, y: e.y, kind: 'key', t: 0, z: 0, vz: 90 }); }
   if (e.elite && DUN) { DUN.elite = false; toast('¡Venciste al guardián de la mazmorra! El cofre del tesoro ya se puede abrir', 'evo'); }
@@ -216,6 +216,7 @@ function bossDefeated(e) {
   setTimeout(() => {
     const pages = [{ n: b.n, t: STORY.freed[k] }, { n: 'Fragmento del Alba', t: 'Recuperaste un Fragmento del Alba (' + f + ' de 5). Una escalera de luz aparece en el centro de la sala.' }];
     pages.push({ n: 'Sello', t: next ? 'A lo lejos se oye un crujido: el sello del camino hacia ' + next.n + ' se rompió.' : 'El último sello se rompió. El camino al Santuario del Alba está abierto.' });
+    if (MBOSS[k] && giveMin(MBOSS[k], true)) pages.push({ n: 'Espíritu liberado', t: 'Del cuerpo del guardián brota una luz pequeña: ' + MF[MBOSS[k] + '0'].n + ', un ' + MT[MBOSS[k]].n.toLowerCase() + ', quiere acompañarte. Míralo en Menú, Espíritus.' });
     if (!S.relics[k + 1]) pages.push({ n: 'Nilo', t: 'Todavía no encontré la ' + RELICS[k].n + ' de esta mazmorra. Está en el piso ' + RELICS[k].fl + '.' });
     dialog(pages); toast(TOWNS[k].n + ' se reconstruye: las familias vuelven a sus casas', 'lvl');
     saveGame();
@@ -223,7 +224,7 @@ function bossDefeated(e) {
 }
 function hurtPlayer(dmg, fx, fy) {
   if (P.inv > 0 || P.dead || paused) return;
-  const d = Math.max(1, Math.round(dmg * (.9 + rnd() * .2) - defensa() * .45));
+  let d = Math.max(1, Math.round(dmg * (.9 + rnd() * .2) - defensa() * .45)); if (P.shield > 0) { d = Math.max(1, Math.round(d * .6)); burst(P.x, P.y - 10, '#fff1b8', 5, 30); }
   S.hp -= d; P.inv = .65; P.hurt = .18; shake = Math.max(shake, .18);
   const a = Math.atan2(P.y - fy, P.x - fx); P.kx = Math.cos(a) * 150; P.ky = Math.sin(a) * 150;
   num(P.x, P.y - 22, String(d), '#ff5a4a'); sfx('hurt');
@@ -370,7 +371,7 @@ function updProjs(dt) {
     if (solidT(Math.floor(p.x / 16), Math.floor((p.y + 6) / 16)) && G[idx(Math.floor(p.x / 16), Math.floor((p.y + 6) / 16))] !== 4 && G[idx(Math.floor(p.x / 16), Math.floor((p.y + 6) / 16))] !== 12) { p.life = 0; burst(p.x, p.y, p.col, 4, 30); continue; }
     if (p.owner === 'x') continue;
     if (p.owner === 'e') { if (CO.on && CO.role === 'guest') continue; if (!P.dead && P.inv <= 0 && dist(p.x, p.y, P.x, P.y - 6) < p.r + 5) { hurtPlayer(p.dmg, p.x - p.vx, p.y - p.vy); p.life = 0; } else { const q = coopR(); if (q && dist(p.x, p.y, q.x, q.y - 6) < p.r + 5 && coopHurtR(p.dmg, p.x - p.vx, p.y - p.vy)) p.life = 0; } }
-    else { const all = boss ? enemies.concat([boss]) : enemies; for (const e of all) if (e.hp > 0 && dist(p.x, p.y, e.x, e.y - e.r * .8 - (e.z || 0)) < p.r + e.r) { hitEnemy(e, p.w, Math.atan2(p.vy, p.vx)); p.life = 0; break; } if (rnd() < .6) parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: .25, max: .25, col: p.col, sz: 1, g: 0 }); }
+    else { const all = boss ? enemies.concat([boss]) : enemies; for (const e of all) if (e.hp > 0 && dist(p.x, p.y, e.x, e.y - e.r * .8 - (e.z || 0)) < p.r + e.r) { if (p.mi) { if (p.hit && p.hit.includes(e)) continue; minionHit(e, p.dmg, p.el, Math.atan2(p.vy, p.vx), p.kb); if (p.pierce) { (p.hit = p.hit || []).push(e); continue; } p.life = 0; break; } hitEnemy(e, p.w, Math.atan2(p.vy, p.vx)); p.life = 0; break; } if (rnd() < .6) parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: .25, max: .25, col: p.col, sz: 1, g: 0 }); }
   }
   projs = projs.filter(p => p.life > 0);
 }
@@ -453,6 +454,7 @@ function talk(n) {
     else pages.push({ n: nm, t: 'Liberaste a ' + b.n + '. ' + (ti < 4 ? 'El camino hacia ' + TOWNS[ti + 1].n + ' está abierto.' : 'El camino al Santuario del Alba está abierto, al oeste.') });
     if (!S.relics[ti + 1]) pages.push({ n: nm, t: 'La reliquia de esta tierra, la ' + RELICS[ti].n + ', descansa en el piso ' + RELICS[ti].fl + ' de la mazmorra. Sin ella no podrás reencender la Llama.' });
     if (fragCount() >= 5 && relicCount() >= 5) pages.push({ n: nm, t: 'Tienes los cinco fragmentos y las cinco reliquias. Ve al Santuario del Alba y ponlas en el altar.' });
+    if (ti === 0 && giveMin('golem', true)) pages.push({ n: nm, t: 'Antes de que te vayas, toma este cristal de pacto. Dentro duerme Guijarro, un pequeño gólem de piedra que te seguirá y peleará a tu lado. Crece con cada batalla, puedes darle materiales y evolucionará a formas nuevas. Míralo en Menú, Espíritus.' });
     dialog(pages); return;
   }
   if (n.role === 'shop') { dialog([{ n: nm, t: ti === 0 ? '¡Bienvenido! Pociones, materiales y armas nuevas para empezar otra rama del árbol. ¿Qué te llevas?' : 'Llegaste hasta ' + TOWNS[ti].n + '. Tengo lo mismo que en Alba, aunque el camino encareció el viaje. ¿Qué te llevas?', o: [['Ver la tienda', () => openMenu('tienda')], ['Ahora no', null]] }]); return; }

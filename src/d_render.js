@@ -63,7 +63,7 @@ function render() {
     else { const it = ITEMS[d.id], col = it.mat ? matCol(it.mat) : '#ff8a7a'; R(x - 3, y - 7 - z + bob, 6, 6, '#1a1410'); R(x - 2, y - 6 - z + bob, 4, 4, col); R(x - 2, y - 6 - z + bob, 1, 1, '#fff'); if ((T * 4 | 0) % 2) R(x + 2, y - 8 - z + bob, 1, 1, '#fff'); }
   }
   // entidades y objetos ordenados por profundidad
-  const ents = npcs.slice(); for (const e of enemies) ents.push(e); if (boss) ents.push(boss); if (started) ents.push(P); if (started && CO.on && CO.R) ents.push(CO.R);
+  const ents = npcs.slice(); for (const e of enemies) ents.push(e); if (boss) ents.push(boss); if (started) ents.push(P); if (started && CO.on && CO.R) ents.push(CO.R); if (started && MIN) ents.push(MIN); if (started && CO.on && CO.RM) ents.push(CO.RM);
   ents.sort((a, b) => a.y - b.y);
   let k = 0;
   for (let ty = ty0; ty <= ty1; ty++) {
@@ -87,6 +87,7 @@ function render() {
 }
 function drawEnt(e) {
   if (e === P || (CO.R && e === CO.R)) { drawPlayer(e); return; }
+  if (e.isMin) { drawMinionEnt(e); return; }
   if (e.npc) { pell(e.x, e.y, 4, 1, 'rgba(0,0,0,.28)'); if (PERF.eco) hum(e.x, e.y, e.dir, e.fr, e.pal, false, { noShadow: 1 }); else outlined(e.x, e.y, 40, () => hum(e.x, e.y, e.dir, e.fr, e.pal, false)); return; }
   if (e.boss) { pell(e.x, e.y, e.r, 3, 'rgba(0,0,0,.32)'); outlined(e.x, e.y, 128, () => drawBoss(e), e.st === 'charge' && e.wt > 0 && (T * 12 | 0) % 2 ? .7 : 1); return; }
   const sz = e.elite || e.k === 'yeti' || e.k === 'golem' || e.k === 'armadura' ? 64 : 44;
@@ -136,6 +137,7 @@ function drawPlayer(Q = P) {
   // bufanda al viento
   ctx.globalAlpha = 1;
   if (Q.swing) drawSwing(Q.swing, x, y - 7, w);
+  if (Q === P && P.shield > 0) { ctx.globalAlpha = .25 + Math.sin(T * 10) * .08; pell(x, y - 9, 9, 11, '#fff1b8'); ctx.globalAlpha = 1; }
 }
 function drawSwing(sw, cx, cy, w = W()) {
   const p = sw.t / sw.dur, e = 1 - Math.pow(1 - p, 2.2), wt = WTYPES[sw.type], sp = wSprite(w.id), [ax, ay] = WANCH[sw.type], tier = node(w).tier;

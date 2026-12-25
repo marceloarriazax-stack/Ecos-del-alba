@@ -27,6 +27,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .xp{height:7px}.wxp{height:7px}
 #hW{display:flex;justify-content:space-between;gap:6px;color:var(--acc);font-weight:600}
 #hWn{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#mHud{color:#d59cff;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#mHud:empty{display:none}
+.mtree{display:flex;gap:14px;align-items:center;min-width:560px}.mcol{display:grid;gap:8px}
+.mnode{position:relative;width:170px;min-height:52px;padding:4px 6px 4px 44px;background:#1c2626;border:2px solid #55606066;text-align:left;font-size:12px;line-height:1.2;color:#8f9a96}
+.mnode img{position:absolute;left:3px;top:6px;width:40px;height:40px;image-rendering:pixelated}.mnode b{display:block;font-size:13px;color:#c5ccc8}
+.mnode.seen{border-color:#f0dfaeaa;color:#d8d0b8}.mnode.seen b{color:#fff6d8}.mnode.cur{border-color:var(--acc);background:#3a3015;box-shadow:0 0 0 2px var(--acc);color:#fff}.mnode.ok{border-color:var(--ok);background:#163a22;box-shadow:0 0 10px var(--ok)}.mnode.next{border-color:#7fb3ff;background:#18243a}.mnode.pick{outline:3px solid #fff;outline-offset:1px}
 #coopHud{color:#9fe0ff;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #coTag{position:fixed;left:0;top:0;pointer-events:none;color:#9fe0ff;font-size:13px;font-weight:700;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;white-space:nowrap}
 #mBody input{user-select:text;-webkit-user-select:text;touch-action:manipulation}
@@ -128,6 +133,7 @@ h3{margin:12px 0 6px;font-size:17px;color:#fff6d8}
     <div class="bar xp"><i id="xpF"></i></div>
     <div id="hW"><span id="hWn">Espada de Rama</span><span id="hWl">Nv 1</span></div>
     <div class="bar wxp"><i id="wxpF"></i></div>
+    <div id="mHud"></div>
     <div id="coopHud" class="hidden"></div>
   </div>
   <div id="hudR"><button id="menuBtn">Menú</button><span id="hGold">0 oro</span><canvas id="mini" width="96" height="72"></canvas></div>
@@ -751,7 +757,7 @@ const MAXDUR = [70, 95, 125, 160, 220];
 const wMaxDur = w => MAXDUR[node(w).tier];
 function newWeapon(id) { const n = WEAP[id]; return { id, lvl: 1, xp: 0, pm: 0, dur: MAXDUR[n.tier], s: Object.assign({ atq: 0, f: 0, h: 0, r: 0, v: 0, l: 0 }, WSTART[n.type]) }; }
 function newSave() {
-  return { v: 1, x: CX * 16 + 8, y: (CY + 2) * 16 + 8, lvl: 1, xp: 0, hp: 60, gold: 20, weapons: [newWeapon('espada0')], eq: 0, inv: { pocion: 2, polvo: 1 }, dun: {}, relics: {}, spawn: 0, final: false, bosses: {}, chests: {}, seen: { espada0: 1 }, explored: '', time: 0, kills: 0, intro: false, dalia: false, ended: false };
+  return { v: 1, x: CX * 16 + 8, y: (CY + 2) * 16 + 8, lvl: 1, xp: 0, hp: 60, gold: 20, weapons: [newWeapon('espada0')], eq: 0, inv: { pocion: 2, polvo: 1 }, dun: {}, relics: {}, spawn: 0, final: false, bosses: {}, chests: {}, seen: { espada0: 1 }, explored: '', time: 0, kills: 0, intro: false, dalia: false, ended: false, minions: [], mq: -1, mseen: {} };
 }
 // ======= armas =======
 const wNeed = w => Math.floor(28 * Math.pow(w.lvl, 1.55) * (1 + .4 * node(w).tier));
@@ -923,7 +929,7 @@ function killEnemy(e) {
   burst(e.x, e.y - e.r, e.boss ? e.b.col : '#ffffff', e.boss ? 60 : 12, e.boss ? 120 : 60);
   sfx(e.boss ? 'bossdie' : 'die');
   const xp = e.boss ? e.lvl * 45 : Math.round(e.d.xp * (1 + .25 * (e.lvl - 1)) * (e.elite ? 4 : 1));
-  addXP(xp); addWXP(W(), Math.round(xp * .8)); S.kills++; if (CO.on && CO.role === 'host') coopSend({ t: 'kill', xp });
+  addXP(xp); addWXP(W(), Math.round(xp * .8)); addMXP(Math.round(xp * .6)); S.kills++; if (CO.on && CO.role === 'host') coopSend({ t: 'kill', xp });
   if (e.boss) { bossDefeated(e); return; }
   if (e.key) { drops.push({ x: e.x, y: e.y, kind: 'key', t: 0, z: 0, vz: 90 }); }
   if (e.elite && DUN) { DUN.elite = false; toast('¡Venciste al guardián de la mazmorra! El cofre del tesoro ya se puede abrir', 'evo'); }
@@ -943,6 +949,7 @@ function bossDefeated(e) {
   setTimeout(() => {
     const pages = [{ n: b.n, t: STORY.freed[k] }, { n: 'Fragmento del Alba', t: 'Recuperaste un Fragmento del Alba (' + f + ' de 5). Una escalera de luz aparece en el centro de la sala.' }];
     pages.push({ n: 'Sello', t: next ? 'A lo lejos se oye un crujido: el sello del camino hacia ' + next.n + ' se rompió.' : 'El último sello se rompió. El camino al Santuario del Alba está abierto.' });
+    if (MBOSS[k] && giveMin(MBOSS[k], true)) pages.push({ n: 'Espíritu liberado', t: 'Del cuerpo del guardián brota una luz pequeña: ' + MF[MBOSS[k] + '0'].n + ', un ' + MT[MBOSS[k]].n.toLowerCase() + ', quiere acompañarte. Míralo en Menú, Espíritus.' });
     if (!S.relics[k + 1]) pages.push({ n: 'Nilo', t: 'Todavía no encontré la ' + RELICS[k].n + ' de esta mazmorra. Está en el piso ' + RELICS[k].fl + '.' });
     dialog(pages); toast(TOWNS[k].n + ' se reconstruye: las familias vuelven a sus casas', 'lvl');
     saveGame();
@@ -950,7 +957,7 @@ function bossDefeated(e) {
 }
 function hurtPlayer(dmg, fx, fy) {
   if (P.inv > 0 || P.dead || paused) return;
-  const d = Math.max(1, Math.round(dmg * (.9 + rnd() * .2) - defensa() * .45));
+  let d = Math.max(1, Math.round(dmg * (.9 + rnd() * .2) - defensa() * .45)); if (P.shield > 0) { d = Math.max(1, Math.round(d * .6)); burst(P.x, P.y - 10, '#fff1b8', 5, 30); }
   S.hp -= d; P.inv = .65; P.hurt = .18; shake = Math.max(shake, .18);
   const a = Math.atan2(P.y - fy, P.x - fx); P.kx = Math.cos(a) * 150; P.ky = Math.sin(a) * 150;
   num(P.x, P.y - 22, String(d), '#ff5a4a'); sfx('hurt');
@@ -1097,7 +1104,7 @@ function updProjs(dt) {
     if (solidT(Math.floor(p.x / 16), Math.floor((p.y + 6) / 16)) && G[idx(Math.floor(p.x / 16), Math.floor((p.y + 6) / 16))] !== 4 && G[idx(Math.floor(p.x / 16), Math.floor((p.y + 6) / 16))] !== 12) { p.life = 0; burst(p.x, p.y, p.col, 4, 30); continue; }
     if (p.owner === 'x') continue;
     if (p.owner === 'e') { if (CO.on && CO.role === 'guest') continue; if (!P.dead && P.inv <= 0 && dist(p.x, p.y, P.x, P.y - 6) < p.r + 5) { hurtPlayer(p.dmg, p.x - p.vx, p.y - p.vy); p.life = 0; } else { const q = coopR(); if (q && dist(p.x, p.y, q.x, q.y - 6) < p.r + 5 && coopHurtR(p.dmg, p.x - p.vx, p.y - p.vy)) p.life = 0; } }
-    else { const all = boss ? enemies.concat([boss]) : enemies; for (const e of all) if (e.hp > 0 && dist(p.x, p.y, e.x, e.y - e.r * .8 - (e.z || 0)) < p.r + e.r) { hitEnemy(e, p.w, Math.atan2(p.vy, p.vx)); p.life = 0; break; } if (rnd() < .6) parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: .25, max: .25, col: p.col, sz: 1, g: 0 }); }
+    else { const all = boss ? enemies.concat([boss]) : enemies; for (const e of all) if (e.hp > 0 && dist(p.x, p.y, e.x, e.y - e.r * .8 - (e.z || 0)) < p.r + e.r) { if (p.mi) { if (p.hit && p.hit.includes(e)) continue; minionHit(e, p.dmg, p.el, Math.atan2(p.vy, p.vx), p.kb); if (p.pierce) { (p.hit = p.hit || []).push(e); continue; } p.life = 0; break; } hitEnemy(e, p.w, Math.atan2(p.vy, p.vx)); p.life = 0; break; } if (rnd() < .6) parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: .25, max: .25, col: p.col, sz: 1, g: 0 }); }
   }
   projs = projs.filter(p => p.life > 0);
 }
@@ -1180,6 +1187,7 @@ function talk(n) {
     else pages.push({ n: nm, t: 'Liberaste a ' + b.n + '. ' + (ti < 4 ? 'El camino hacia ' + TOWNS[ti + 1].n + ' está abierto.' : 'El camino al Santuario del Alba está abierto, al oeste.') });
     if (!S.relics[ti + 1]) pages.push({ n: nm, t: 'La reliquia de esta tierra, la ' + RELICS[ti].n + ', descansa en el piso ' + RELICS[ti].fl + ' de la mazmorra. Sin ella no podrás reencender la Llama.' });
     if (fragCount() >= 5 && relicCount() >= 5) pages.push({ n: nm, t: 'Tienes los cinco fragmentos y las cinco reliquias. Ve al Santuario del Alba y ponlas en el altar.' });
+    if (ti === 0 && giveMin('golem', true)) pages.push({ n: nm, t: 'Antes de que te vayas, toma este cristal de pacto. Dentro duerme Guijarro, un pequeño gólem de piedra que te seguirá y peleará a tu lado. Crece con cada batalla, puedes darle materiales y evolucionará a formas nuevas. Míralo en Menú, Espíritus.' });
     dialog(pages); return;
   }
   if (n.role === 'shop') { dialog([{ n: nm, t: ti === 0 ? '¡Bienvenido! Pociones, materiales y armas nuevas para empezar otra rama del árbol. ¿Qué te llevas?' : 'Llegaste hasta ' + TOWNS[ti].n + '. Tengo lo mismo que en Alba, aunque el camino encareció el viaje. ¿Qué te llevas?', o: [['Ver la tienda', () => openMenu('tienda')], ['Ahora no', null]] }]); return; }
@@ -1317,7 +1325,7 @@ function render() {
     else { const it = ITEMS[d.id], col = it.mat ? matCol(it.mat) : '#ff8a7a'; R(x - 3, y - 7 - z + bob, 6, 6, '#1a1410'); R(x - 2, y - 6 - z + bob, 4, 4, col); R(x - 2, y - 6 - z + bob, 1, 1, '#fff'); if ((T * 4 | 0) % 2) R(x + 2, y - 8 - z + bob, 1, 1, '#fff'); }
   }
   // entidades y objetos ordenados por profundidad
-  const ents = npcs.slice(); for (const e of enemies) ents.push(e); if (boss) ents.push(boss); if (started) ents.push(P); if (started && CO.on && CO.R) ents.push(CO.R);
+  const ents = npcs.slice(); for (const e of enemies) ents.push(e); if (boss) ents.push(boss); if (started) ents.push(P); if (started && CO.on && CO.R) ents.push(CO.R); if (started && MIN) ents.push(MIN); if (started && CO.on && CO.RM) ents.push(CO.RM);
   ents.sort((a, b) => a.y - b.y);
   let k = 0;
   for (let ty = ty0; ty <= ty1; ty++) {
@@ -1341,6 +1349,7 @@ function render() {
 }
 function drawEnt(e) {
   if (e === P || (CO.R && e === CO.R)) { drawPlayer(e); return; }
+  if (e.isMin) { drawMinionEnt(e); return; }
   if (e.npc) { pell(e.x, e.y, 4, 1, 'rgba(0,0,0,.28)'); if (PERF.eco) hum(e.x, e.y, e.dir, e.fr, e.pal, false, { noShadow: 1 }); else outlined(e.x, e.y, 40, () => hum(e.x, e.y, e.dir, e.fr, e.pal, false)); return; }
   if (e.boss) { pell(e.x, e.y, e.r, 3, 'rgba(0,0,0,.32)'); outlined(e.x, e.y, 128, () => drawBoss(e), e.st === 'charge' && e.wt > 0 && (T * 12 | 0) % 2 ? .7 : 1); return; }
   const sz = e.elite || e.k === 'yeti' || e.k === 'golem' || e.k === 'armadura' ? 64 : 44;
@@ -1390,6 +1399,7 @@ function drawPlayer(Q = P) {
   // bufanda al viento
   ctx.globalAlpha = 1;
   if (Q.swing) drawSwing(Q.swing, x, y - 7, w);
+  if (Q === P && P.shield > 0) { ctx.globalAlpha = .25 + Math.sin(T * 10) * .08; pell(x, y - 9, 9, 11, '#fff1b8'); ctx.globalAlpha = 1; }
 }
 function drawSwing(sw, cx, cy, w = W()) {
   const p = sw.t / sw.dur, e = 1 - Math.pow(1 - p, 2.2), wt = WTYPES[sw.type], sp = wSprite(w.id), [ax, ay] = WANCH[sw.type], tier = node(w).tier;
@@ -1552,11 +1562,11 @@ function drawMini() {
 const HERO2 = { skin: '#d9a27a', hair: '#2a1a12', shirt: '#7a4fb0', acc: '#ffd24a', belt: '#3a2a22', pants: '#4a3b2b', boots: '#3a2a22', spike: 1, cape: '#2f6fa8' };
 const CODECH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', PEER_PRE = 'ecosdelalba-';
 const PEER_SRC = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'];
-const CO = { on: false, role: null, st: 'idle', err: '', peer: null, conn: null, code: '', codeIn: '', name: '', R: null, pb: {}, pend: {}, fx: [], br: [], muteFx: false, swId: 0, htime: null, lastRx: 0, timer: 0, tries: 0, joinT: 0 };
+const CO = { RM: null, on: false, role: null, st: 'idle', err: '', peer: null, conn: null, code: '', codeIn: '', name: '', R: null, pb: {}, pend: {}, fx: [], br: [], muteFx: false, swId: 0, htime: null, lastRx: 0, timer: 0, tries: 0, joinT: 0 };
 try { CO.name = localStorage.getItem('ecosAlba_name') || ''; } catch (e) { }
 const coopR = () => CO.on && CO.role === 'host' && CO.R ? CO.R : null;
 function coopName() { return (CO.name || '').trim().slice(0, 12) || (CO.role === 'host' ? 'Jugador 1' : 'Jugador 2'); }
-function tgFor(e) { const q = coopR(); if (!q || q.dead) return P; if (P.dead) return q; return dist(e.x, e.y, q.x, q.y) < dist(e.x, e.y, P.x, P.y) ? q : P; }
+function tgFor(e) { if (e.tUntil > T && e.tBy && e.tBy === MIN && MIN) return MIN; const q = coopR(); if (!q || q.dead) return P; if (P.dead) return q; return dist(e.x, e.y, q.x, q.y) < dist(e.x, e.y, P.x, P.y) ? q : P; }
 function tgList() { const q = coopR(); return q && !q.dead ? [P, q] : [P]; }
 function hurtTG(dmg, fx, fy, q) { q = q || TG; if (q === P) hurtPlayer(dmg, fx, fy); else coopHurtR(dmg, fx, fy); }
 function coopHurtR(dmg, fx, fy) {
@@ -1638,7 +1648,7 @@ function coopStart(m) {
 }
 function coopEnd(msg) {
   const wasGuest = CO.role === 'guest', name = CO.R ? CO.R.n : 'Tu compañero';
-  coopClose(); CO.on = false; CO.R = null; CO.pb = {}; CO.pend = {}; CO.fx = []; CO.br = []; CO.htime = null; CO.st = 'idle'; CO.err = msg || ''; CO.role = null;
+  coopClose(); CO.on = false; CO.R = null; CO.RM = null; CO.pb = {}; CO.pend = {}; CO.fx = []; CO.br = []; CO.htime = null; CO.st = 'idle'; CO.err = msg || ''; CO.role = null;
   if (wasGuest) {
     if (DUN) { P.x = DUN.ret[0]; P.y = DUN.ret[1]; DUN = null; }
     enemies = []; projs = []; drops = []; boss = null; $('bossbar').classList.add('hidden');
@@ -1693,6 +1703,7 @@ function myState() {
   const w = W(), sw = P.swing;
   const o = { t: 'st', x: Math.round(P.x), y: Math.round(P.y), d: P.dir, m: P.moving ? 1 : 0, dd: P.dead ? 1 : 0, i: P.inv > 0 ? 1 : 0, ro: P.roll > 0 ? 1 : 0, h: P.hurt > 0 ? 1 : 0, w: { id: w.id, s: w.s }, hp: Math.max(0, Math.ceil(S.hp)), mh: maxHp(), lv: S.lvl, n: coopName() };
   if (sw) o.sw = [sw.type, Math.round(sw.ang * 100) / 100, sw.col, sw.dur, CO.swId];
+  if (MIN) o.mi = [MIN.f, Math.round(MIN.x), Math.round(MIN.y), MIN.face, MIN.atkT > 0 ? 1 : 0, Math.round(MIN.z || 0), MIN.fr || 0];
   if (CO.role === 'guest') { o.pb = Object.keys(S.bosses); const pr = projs.filter(p => p.owner === 'p'); if (pr.length) o.pr = pr.slice(0, 8).map(p => [Math.round(p.x), Math.round(p.y), p.col, p.r]); }
   return o;
 }
@@ -1703,6 +1714,7 @@ function readState(m) {
   if (m.w && WEAP[m.w.id]) q.w = m.w; q.hp = m.hp; q.mh = m.mh; q.lv = m.lv; if (m.n) q.n = String(m.n).slice(0, 12);
   if (m.sw && m.sw[4] !== q.swId && WTYPES[m.sw[0]]) { q.swId = m.sw[4]; q.swing = { type: m.sw[0], ang: m.sw[1], col: m.sw[2], dur: m.sw[3], t: 0 }; }
   q.pr = m.pr || null;
+  if (m.mi && MF[m.mi[0]]) { const a = m.mi; let r = CO.RM; if (!r || dist(r.x, r.y, a[1], a[2]) > 120) r = CO.RM = { isMin: true, x: a[1], y: a[2], t: 0 }; r.f = a[0]; r.tx = a[1]; r.ty = a[2]; r.face = a[3]; r.atkT = a[4] ? .15 : 0; r.z = a[5]; r.fr = a[6]; } else CO.RM = null;
   if (CO.role === 'host' && m.pb) setPB(m.pb);
 }
 function snapshot() {
@@ -1750,7 +1762,7 @@ function onMsg(m) {
   }
   // invitado
   if (t === 'hurt') { if (!P.dead) hurtPlayer(+m.d || 1, +m.fx || P.x, +m.fy || P.y); }
-  else if (t === 'kill') { const xp = Math.max(0, m.xp | 0); addXP(xp); addWXP(W(), Math.round(xp * .8)); S.kills++; }
+  else if (t === 'kill') { const xp = Math.max(0, m.xp | 0); addXP(xp); addWXP(W(), Math.round(xp * .8)); addMXP(Math.round(xp * .6)); S.kills++; }
   else if (t === 'got') guestGot(m);
   else if (t === 'gone') delete CO.pend[m.id];
   else if (t === 'boss') guestBoss(m.id);
@@ -1828,6 +1840,7 @@ function coopFrame(dt) {
   if (q.moving && q.roll <= 0) { q.ft += dt * 9; q.fr = (q.ft | 0) % 4; } else { q.fr = 0; q.ft = 0; }
   if (q.swing) { q.swing.t += dt; if (q.swing.t >= q.swing.dur) q.swing = null; }
   q.inv -= dt; q.hurt -= dt;
+  const r = CO.RM; if (r) { r.t += dt; r.x += (r.tx - r.x) * k; r.y += (r.ty - r.y) * k; }
   if (CO.role === 'guest') {
     if (CO.htime != null) CO.htime += dt;
     for (const e of enemies) {
@@ -1851,6 +1864,260 @@ function coopHud() {
   const vis = X > -40 && X < innerWidth + 40 && Y > -20 && Y < innerHeight + 20 && !menuOpen;
   tag.classList.toggle('hidden', !vis);
   if (vis) { setTxt('coTag', q.n); tag.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px) translate(-50%,-100%)`; }
+}
+// ================= espíritus aliados (siguen al héroe, pelean y evolucionan) =================
+const MT = {
+  golem: { n: 'Gólem', role: 'Guardián', d: 'Golpea fuerte de cerca y cada tanto da un pisotón que daña a todos alrededor y hace que los enemigos lo ataquen a él.', dmg: 1.35, cd: 1.25, melee: true, range: 20, spd: 60, kb: 110, fly: false, size: 48 },
+  hada: { n: 'Hada', role: 'Sanadora', d: 'Te cura cuando estás herido y lanza destellos pequeños desde lejos.', dmg: .55, cd: 1.15, melee: false, range: 110, spd: 95, kb: 20, fly: true, size: 40 },
+  diablillo: { n: 'Diablillo', role: 'Tirador', d: 'Se queda cerca de ti y dispara bolas mágicas a los enemigos.', dmg: .95, cd: 1.0, melee: false, range: 130, spd: 90, kb: 35, fly: true, size: 44 },
+  zorro: { n: 'Zorro de bruma', role: 'Cazador', d: 'Corre hacia los enemigos y los muerde muy rápido, con golpes críticos.', dmg: .78, cd: .55, melee: true, range: 16, spd: 112, kb: 45, fly: false, size: 44 },
+};
+const MTIER = ['Cría', 'Despertado', 'Ancestral'], MMUL = [1, 1.6, 2.5], MLVLMAX = 40;
+// [nombre, elemento, requisitos, paleta {b cuerpo, d oscuro, a detalle, g brillo}, descripción]
+const MDEF = {
+  golem: [
+    ['Guijarro', null, null, { b: '#9a948a', d: '#5f5a54', a: '#c9c2b6', g: '#ffd27a' }, 'Un gólem pequeño de piedra del río. Lento pero muy firme.'],
+    ['Gólem de Brasa', 'f', { lvl: 8, it: { ascua: 3 } }, { b: '#6b4a3a', d: '#3a2620', a: '#ff7a3d', g: '#ffb238' }, 'Grietas de magma. Su pisotón deja a los enemigos ardiendo.'],
+    ['Gólem de Escarcha', 'h', { lvl: 8, it: { escarcha: 3 } }, { b: '#9fc8d8', d: '#4f7a8a', a: '#e6fbff', g: '#6fd6ff' }, 'Cubierto de hielo. Su pisotón frena a los enemigos.'],
+    ['Coloso Volcánico', 'f', { lvl: 20, it: { rubi: 1, ascua: 2 } }, { b: '#4a2a24', d: '#24120e', a: '#ff5a2a', g: '#ffe14a' }, 'Un volcán con piernas. Golpes de fuego enormes.'],
+    ['Gólem Tronador', 'r', { lvl: 20, it: { topacio: 1, chispa: 2 } }, { b: '#5a5a6a', d: '#2a2a3a', a: '#ffe14a', g: '#fff6a0' }, 'Hierro cargado de rayos que saltan de enemigo en enemigo.'],
+    ['Titán Glaciar', 'h', { lvl: 20, it: { zafiro: 1, escarcha: 2 } }, { b: '#c8e8f4', d: '#6a98b0', a: '#ffffff', g: '#9fe8ff' }, 'Un muro de hielo antiguo. Congela todo a su alrededor.'],
+    ['Centinela del Alba', 'l', { lvl: 20, it: { perla: 1, destello: 2 } }, { b: '#e6dcc0', d: '#9a8a62', a: '#fff1b8', g: '#ffe9a0' }, 'Piedra bendita. Cada golpe suyo te devuelve algo de vida.'],
+  ],
+  hada: [
+    ['Chispilla', null, null, { b: '#ffd9ef', d: '#c87aa8', a: '#ffffff', g: '#fff1b8' }, 'Un hada diminuta y curiosa. Te cura de a poco.'],
+    ['Hada del Rocío', 'v', { lvl: 8, it: { pluma: 3 } }, { b: '#c8f5c8', d: '#4a9a5a', a: '#7de38f', g: '#c8ffd0' }, 'Cura más seguido que las demás.'],
+    ['Hada de Luz', 'l', { lvl: 8, it: { destello: 3 } }, { b: '#fff6c8', d: '#c8a84a', a: '#ffe14a', g: '#fff6c8' }, 'Además te cubre con un escudo que baja el daño.'],
+    ['Sílfide del Céfiro', 'v', { lvl: 20, it: { esmeralda: 1, pluma: 2 } }, { b: '#a8f0d8', d: '#2a7a6a', a: '#7de3c8', g: '#d8fff0' }, 'Curación fuerte y ráfagas que empujan lejos a los enemigos.'],
+    ['Hada de Tormenta', 'r', { lvl: 20, it: { topacio: 1, chispa: 2 } }, { b: '#d8d0ff', d: '#5a4a9a', a: '#ffe14a', g: '#fff6a0' }, 'Sus destellos saltan de un enemigo a otro.'],
+    ['Dama Aurora', 'l', { lvl: 20, it: { perla: 1, destello: 2 } }, { b: '#fff0f8', d: '#d89ac8', a: '#ffd24a', g: '#fff9e0' }, 'La mejor curación y un escudo más largo.'],
+    ['Hada de Escarcha', 'h', { lvl: 20, it: { zafiro: 1, escarcha: 2 } }, { b: '#d8f4ff', d: '#5a8ab0', a: '#9fe8ff', g: '#e6fbff' }, 'Escudo de hielo y fragmentos que frenan a los enemigos.'],
+  ],
+  diablillo: [
+    ['Tizón', null, null, { b: '#7a3a8a', d: '#3a1a44', a: '#ffcf4a', g: '#d59cff' }, 'Un diablillo travieso que dispara bolas mágicas.'],
+    ['Diablillo Ígneo', 'f', { lvl: 8, it: { ascua: 3 } }, { b: '#b8402a', d: '#5a1a12', a: '#ffb238', g: '#ff8a3d' }, 'Sus bolas de fuego dejan a los enemigos ardiendo.'],
+    ['Diablillo Eléctrico', 'r', { lvl: 8, it: { chispa: 3 } }, { b: '#3a4a9a', d: '#1a2044', a: '#ffe14a', g: '#fff6a0' }, 'Dispara chispas que saltan a otro enemigo.'],
+    ['Archidiablillo Infernal', 'f', { lvl: 20, it: { rubi: 1, ascua: 2 } }, { b: '#8a1a1a', d: '#3a0808', a: '#ffcf4a', g: '#ff5a2a' }, 'Dispara tres bolas de fuego a la vez.'],
+    ['Bufón Prismático', 'x', { lvl: 20, it: { prisma: 1, destello: 1 } }, { b: '#5a3a7a', d: '#2a1a3a', a: '#ff8ad8', g: '#e8a0ff' }, 'Cada disparo es de un elemento distinto.'],
+    ['Rey del Trueno', 'r', { lvl: 20, it: { topacio: 1, chispa: 2 } }, { b: '#2a2a5a', d: '#10102a', a: '#ffe14a', g: '#ffffff' }, 'Rayos dobles que saltan entre enemigos.'],
+    ['Diablillo Vendaval', 'v', { lvl: 20, it: { esmeralda: 1, pluma: 2 } }, { b: '#2a7a5a', d: '#103a2a', a: '#c8ffd0', g: '#7de38f' }, 'Sus ráfagas atraviesan a varios enemigos.'],
+  ],
+  zorro: [
+    ['Zorrito', null, null, { b: '#d98a4a', d: '#8a4a22', a: '#fff2e0', g: '#ffcf4a' }, 'Un zorro de niebla, rápido y juguetón.'],
+    ['Zorro Fatuo', 'f', { lvl: 8, it: { ascua: 3 } }, { b: '#e86a2a', d: '#8a2a10', a: '#ffe0b0', g: '#ffb238' }, 'La punta de su cola es una llama. Sus mordiscos queman.'],
+    ['Zorro del Viento', 'v', { lvl: 8, it: { pluma: 3 } }, { b: '#cfd8c0', d: '#6a7a5a', a: '#ffffff', g: '#7de38f' }, 'Más veloz y empuja lejos con cada mordisco.'],
+    ['Zorro Solar', 'l', { lvl: 20, it: { perla: 1, destello: 2 } }, { b: '#f0c860', d: '#a8782a', a: '#fff8e0', g: '#fff1b8' }, 'Cada mordisco te devuelve algo de vida.'],
+    ['Zorro Infernal', 'f', { lvl: 20, it: { rubi: 1, ascua: 2 } }, { b: '#3a1a1a', d: '#1a0808', a: '#ff5a2a', g: '#ffcf4a' }, 'Pelaje negro y tres colas de fuego.'],
+    ['Zorro Huracán', 'v', { lvl: 20, it: { esmeralda: 1, pluma: 2 } }, { b: '#e8f0e0', d: '#5a8a6a', a: '#7de3c8', g: '#d8fff0' }, 'El más veloz de todos: muerde dos veces seguidas.'],
+    ['Zorro Fantasma', 'h', { lvl: 20, it: { zafiro: 1, escarcha: 2 } }, { b: '#c8e0f8', d: '#5a7aa8', a: '#ffffff', g: '#9fe8ff' }, 'Medio transparente. Sus mordiscos congelan.'],
+  ],
+};
+const MPARENT = [null, 0, 0, 1, 1, 2, 2], MKIDS = [[1, 2], [3, 4], [5, 6], [], [], [], []];
+const MF = {};
+for (const ty in MDEF) MDEF[ty].forEach(([n, el, req, pal, d], i) => { MF[ty + i] = { id: ty + i, type: ty, i, n, el, req, pal, d, tier: i === 0 ? 0 : i < 3 ? 1 : 2 }; });
+const MBOSS = ['hada', 'diablillo', 'zorro']; // espíritu que aparece al vencer a cada uno de los tres primeros guardianes
+const MELS = ['f', 'h', 'r', 'v', 'l'];
+let MIN = null;
+const mNeed = l => Math.floor(18 * Math.pow(l, 1.5));
+const curMin = () => S && S.mq >= 0 && S.minions[S.mq] ? S.minions[S.mq] : null;
+const mDmg = m => (5 + m.lvl * 1.8) * MT[MF[m.f].type].dmg * MMUL[MF[m.f].tier];
+const mShield = f => f.type === 'hada' && (f.el === 'l' || f.el === 'h' || f.tier === 2);
+function giveMin(ty, quiet) {
+  if (!S || S.minions.some(m => MF[m.f] && MF[m.f].type === ty)) return false;
+  S.minions.push({ f: ty + '0', lvl: 1, xp: 0 }); S.mseen[ty + '0'] = 1; if (S.mq < 0) S.mq = S.minions.length - 1;
+  if (!quiet) toast(MF[ty + '0'].n + ' se unió a ti. Míralo en Menú, Espíritus', 'evo'); return true;
+}
+function addMXP(a, m) {
+  m = m || curMin(); if (!m || a <= 0 || m.lvl >= MLVLMAX) return;
+  const before = mEvoReady(m).length; m.xp += a;
+  while (m.lvl < MLVLMAX && m.xp >= mNeed(m.lvl)) { m.xp -= mNeed(m.lvl); m.lvl++; toast(MF[m.f].n + ' sube a Nv ' + m.lvl, 'lvl'); if (MIN && MIN.f === m.f) burst(MIN.x, MIN.y - 10, MF[m.f].pal.g, 14); }
+  if (m.lvl >= MLVLMAX) m.xp = 0;
+  if (mEvoReady(m).length > before) toast('¡' + MF[m.f].n + ' puede evolucionar! Menú, Espíritus', 'evo');
+}
+function mReq(m, cid) { const c = MF[cid], rows = [{ k: 'Nivel', need: c.req.lvl, have: m.lvl }]; for (const it in c.req.it) rows.push({ k: ITEMS[it].n, need: c.req.it[it], have: S.inv[it] || 0 }); rows.forEach(r => r.ok = r.have >= r.need); return rows; }
+function mCanEvo(m, cid) { const f = MF[m.f], c = MF[cid]; return c && c.type === f.type && MPARENT[c.i] === f.i && mReq(m, cid).every(r => r.ok); }
+function mEvoReady(m) { const f = MF[m.f]; return MKIDS[f.i].map(i => f.type + i).filter(c => mCanEvo(m, c)); }
+function mEvolve(m, cid) {
+  if (!mCanEvo(m, cid)) return false; const old = MF[m.f].n, c = MF[cid];
+  for (const it in c.req.it) { S.inv[it] -= c.req.it[it]; if (S.inv[it] <= 0) delete S.inv[it]; }
+  m.f = cid; S.mseen[cid] = 1; sfx('evo'); shake = .3;
+  if (MIN && S.minions[S.mq] === m) { MIN.f = cid; for (let i = 0; i < 3; i++) burst(MIN.x, MIN.y - 10, c.pal.g, 24); }
+  toast(old + ' evolucionó a ' + c.n, 'evo'); saveGame(); return true;
+}
+function mFeedXP(id) { const it = ITEMS[id]; if (!it || !it.mat) return 0; return Object.values(it.mat).reduce((a, b) => a + b, 0) * 14; }
+function mFeed(m, id) {
+  if (!m || !S.inv[id] || !mFeedXP(id)) return; if (m.lvl >= MLVLMAX) { toast(MF[m.f].n + ' ya está en el nivel máximo'); return; }
+  const xp = mFeedXP(id); S.inv[id]--; if (!S.inv[id]) delete S.inv[id]; sfx('mat'); addMXP(xp, m); toast(MF[m.f].n + ' recibe ' + ITEMS[id].n + ' (+' + xp + ' exp)');
+}
+// ---------- en el mundo ----------
+function spawnMin() {
+  const m = curMin(); if (!m) { MIN = null; return; }
+  MIN = { isMin: true, f: m.f, x: P.x - 14, y: P.y + 3, face: 1, t: 0, cd: 1, sk: 4, heal: 3, atkT: 0, z: 0, stuck: 0, moving: false, fr: 0 };
+  if (!MT[MF[m.f].type].fly && !boxFree(MIN.x, MIN.y, 3)) { MIN.x = P.x; MIN.y = P.y; }
+}
+function minTargets() { return boss && boss.hp > 0 ? enemies.concat([boss]) : enemies; }
+function updMinion(dt) {
+  P.shield = Math.max(0, (P.shield || 0) - dt);
+  const m = curMin(); if (!m) { MIN = null; return; }
+  if (!MIN || MIN.f !== m.f) spawnMin();
+  const M = MIN, f = MF[m.f], ty = MT[f.type];
+  M.t += dt; M.cd -= dt; M.sk -= dt; M.heal -= dt; M.atkT -= dt;
+  const dP = dist(M.x, M.y, P.x, P.y);
+  if (dP > 220 || (M.y >= WH * 16) !== (P.y >= WH * 16)) { M.x = P.x - 12; M.y = P.y + 2; if (!ty.fly && !boxFree(M.x, M.y, 3)) M.x = P.x; burst(M.x, M.y - 8, f.pal.g, 8); }
+  if (P.dead) { M.moving = false; return; }
+  let tg = null, bd = 1e9;
+  for (const e of minTargets()) { if (e.hp <= 0 || e.dead) continue; if (dist(e.x, e.y, P.x, P.y) > 150) continue; const d2 = dist(e.x, e.y, M.x, M.y); if (d2 < bd) { bd = d2; tg = e; } }
+  const fx = P.x - Math.cos(P.ang) * 16, fy = P.y - Math.sin(P.ang) * 10 + 2;
+  let gx = fx, gy = fy, near = 10;
+  if (tg && ty.melee) { gx = tg.x - Math.sign(tg.x - M.x || 1) * (tg.r + 5); gy = tg.y + 1; near = 2; }
+  const dx = gx - M.x, dy = gy - M.y, d = Math.hypot(dx, dy); let vx = 0, vy = 0;
+  if (d > near) { const s = Math.min(ty.spd * (f.type === 'zorro' && f.el === 'v' ? 1.25 : 1) * (dP > 70 && !tg ? 1.7 : 1), d / Math.max(dt, .001)); vx = dx / d * s; vy = dy / d * s; }
+  if (ty.fly) { M.x += vx * dt; M.y += vy * dt; M.z = (f.type === 'hada' ? 8 : 5) + Math.sin(M.t * 5) * 2; }
+  else { const ox = M.x, oy = M.y; moveE(M, vx * dt, vy * dt, 3); if (Math.abs(vx) + Math.abs(vy) > 20 && Math.hypot(M.x - ox, M.y - oy) < .3) { M.stuck += dt; if (M.stuck > .9) { M.x = P.x; M.y = P.y; M.stuck = 0; } } else M.stuck = 0; }
+  M.moving = Math.abs(vx) + Math.abs(vy) > 6; if (M.moving) M.fr = (M.t * 10 | 0) % 4; else M.fr = 0;
+  if (Math.abs(vx) > 3) M.face = vx < 0 ? -1 : 1; else if (tg) M.face = tg.x < M.x ? -1 : 1;
+  const dmg = mDmg(m);
+  if (tg && M.cd <= 0) {
+    const sy = M.y - (M.z || 0) - 8, ang = Math.atan2(tg.y - tg.r * .8 - (tg.z || 0) - sy, tg.x - M.x);
+    if (ty.melee) {
+      if (bd < tg.r + 11) {
+        M.cd = ty.cd; M.atkT = .2; sfx(f.type === 'golem' ? 'heavy' : 'swing');
+        minionHit(tg, dmg, f.el, ang, ty.kb * (f.el === 'v' ? 2 : 1), f.type === 'zorro' && rnd() < .22);
+        if (f.id === 'zorro5' && tg.hp > 0) minionHit(tg, dmg * .6, f.el, ang, 20, false);
+      }
+    } else if (bd < ty.range) {
+      M.cd = ty.cd; M.atkT = .2; sfx('magic');
+      const n = f.id === 'diablillo3' ? 3 : f.id === 'diablillo5' ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const a = ang + (n > 1 ? (i / (n - 1) - .5) * .5 : 0), el = f.el === 'x' ? pick(MELS) : f.el, col = el ? ELC[el] : f.pal.g;
+        projs.push({ x: M.x + Math.cos(a) * 6, y: sy + Math.sin(a) * 6, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, r: f.type === 'hada' ? 2 : 3 + (f.tier >> 1), life: .9, owner: 'p', col, mi: true, dmg: dmg * (n > 1 ? .75 : 1), el, kb: ty.kb * (el === 'v' ? 2.5 : 1), pierce: f.id === 'diablillo6' });
+      }
+    }
+  }
+  if (f.type === 'golem' && M.sk <= 0 && tg && bd < 46) {
+    M.sk = 9 - f.tier * 1.5; M.atkT = .35; shake = Math.max(shake, .15); sfx('boom');
+    burst(M.x, M.y, f.el ? ELC[f.el] : '#d9c9a8', 22, 90);
+    for (const e of minTargets()) if (e.hp > 0 && dist(e.x, e.y, M.x, M.y) < 46 + f.tier * 8) { minionHit(e, dmg * 1.3, f.el, Math.atan2(e.y - M.y, e.x - M.x), 140, false); e.tUntil = T + (e.boss ? 2 : 4); e.tBy = M; }
+  }
+  if (f.type === 'hada') {
+    if (M.heal <= 0 && S.hp < maxHp() * .92) {
+      const h = Math.round(maxHp() * (.08 + .03 * f.tier) + m.lvl * .5 + (f.id === 'hada5' ? maxHp() * .04 : 0));
+      S.hp = Math.min(maxHp(), S.hp + h); M.heal = Math.max(3.5, 7 - f.tier * 1.2 - (f.el === 'v' ? 1.5 : 0)); burst(P.x, P.y - 8, '#7de38f', 12); num(P.x, P.y - 22, '+' + h, '#7de38f'); sfx('heal');
+    }
+    if (mShield(f) && M.sk <= 0 && (tg || S.hp < maxHp() * .6)) { P.shield = 4 + f.tier * 1.5 + (f.id === 'hada5' ? 2 : 0); M.sk = 14; burst(P.x, P.y - 8, f.pal.g, 14); }
+  }
+  if (!PERF.eco && f.tier >= 1 && rnd() < dt * (f.tier * 4)) parts.push({ x: M.x + (rnd() - .5) * 8, y: M.y - (M.z || 0) - 6 - rnd() * 8, vx: 0, vy: -14, life: .5, max: .5, col: f.pal.g, sz: 1, g: 0 });
+}
+function minionHit(e, base, el, ang, kb, crit) {
+  if (e.hp <= 0 || e.dead) return;
+  let d = base; if (el) { const a = e.aff[el] ?? .5; d *= a >= 2 ? 1.6 : a <= .25 ? .55 : 1; }
+  d *= .9 + rnd() * .2; if (crit) d *= 1.7; d = Math.max(1, Math.round(d)); kb = (kb || 30) / (e.boss ? 7 : 1);
+  const kx = Math.cos(ang) * kb, ky = Math.sin(ang) * kb;
+  e.hp -= d; e.hurt = .14; e.kx += kx; e.ky += ky;
+  num(e.x, e.y - e.r * 2 - 6 - (e.z || 0), String(d) + (crit ? '!' : ''), crit ? '#ffe14a' : el ? ELC[el] : '#e8d8ff'); burst(e.x, e.y - e.r - (e.z || 0), el ? ELC[el] : '#e8d8ff', 5, 45); sfx('hit');
+  const bu = el === 'f' ? Math.round(d * .1 * 10) / 10 : 0, sl = el === 'h' ? 1 : 0;
+  if (bu) { e.burn = 2; e.burnD = bu; e.burnT = .5; } if (sl) e.slow = 1.6;
+  if (el === 'l') S.hp = Math.min(maxHp(), S.hp + Math.max(1, Math.round(d * .04)));
+  if (CO.on && CO.role === 'guest') coopSend({ t: 'hit', id: e.id, b: e.boss ? 1 : 0, d, kx: Math.round(kx), ky: Math.round(ky), bu, sl });
+  if (el === 'r') { let o = null, bd = 60; for (const x of enemies) if (x !== e && x.hp > 0) { const dd = dist(x.x, x.y, e.x, e.y); if (dd < bd) { bd = dd; o = x; } } if (o) { zap(e, o); minionHit(o, base * .5, null, ang, 10, false); } }
+  addMXP(1);
+  if (e.hp <= 0 && !(CO.on && CO.role === 'guest')) killEnemy(e);
+}
+// ---------- dibujo ----------
+function drawMinion(fid, x, y, face, t, atk, z, fr) {
+  const f = MF[fid]; if (!f) return; const p = f.pal, tr = f.tier; x = Math.round(x); y = Math.round(y); z = Math.round(z || 0); fr = fr || 0;
+  const Rf = (dx, dy, w, h, c) => R(face > 0 ? x + dx : x - dx - w, y + dy, w, h, c);
+  const sc = [1, 1.12, 1.3][tr];
+  if (sc !== 1) { ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.translate(-x, -y); }
+  const bob = Math.round(Math.sin(t * 6)), hi = shade(p.b, .25), lo = shade(p.b, -.25);
+  if (f.type === 'golem') {
+    const l1 = fr === 1 ? -1 : 0, l2 = fr === 3 ? -1 : 0, ar = atk ? -4 : 0;
+    Rf(-5, -4 + l1, 4, 4, p.d); Rf(1, -4 + l2, 4, 4, p.d);
+    Rf(-7, -14 + bob, 14, 11, p.b); Rf(-7, -14 + bob, 14, 2, hi); Rf(-7, -5 + bob, 14, 2, lo);
+    Rf(-10, -12 + bob, 3, 8, p.d); Rf(7, -12 + bob + ar, 3, 8, p.d); Rf(7, -5 + bob + ar, 4, 3, p.a);
+    Rf(-4, -19 + bob, 8, 6, p.b); Rf(-4, -19 + bob, 8, 1, hi); Rf(0, -17 + bob, 2, 2, p.g); Rf(3, -17 + bob, 1, 2, p.g);
+    if (tr >= 1) { Rf(-5, -12 + bob, 2, 5, p.a); Rf(1, -9 + bob, 4, 1, p.a); Rf(2, -10 + bob, 1, 3, p.a); Rf(-10, -15 + bob, 3, 3, p.a); Rf(7, -15 + bob + ar, 3, 3, p.a); }
+    if (tr >= 2) { Rf(-4, -22 + bob, 2, 3, p.a); Rf(-1, -23 + bob, 2, 4, p.g); Rf(2, -22 + bob, 2, 3, p.a); Rf(-2, -11 + bob, 4, 4, p.g); Rf(-1, -10 + bob, 2, 2, '#ffffff'); }
+  } else if (f.type === 'hada') {
+    const cy = y - 9 - z, fl = Math.round(Math.abs(Math.sin(t * 16)) * 2), ga = ctx.globalAlpha;
+    ctx.globalAlpha = ga * .7; const wc = tr ? p.a : '#e8f4ff';
+    pell(x - 4, cy - 3, 3 + (tr ? 1 : 0), 2 + fl, wc); pell(x + 4, cy - 3, 3 + (tr ? 1 : 0), 2 + fl, wc);
+    if (tr >= 2) { pell(x - 4, cy + 1, 2, 1 + fl, p.g); pell(x + 4, cy + 1, 2, 1 + fl, p.g); }
+    ctx.globalAlpha = ga;
+    pell(x, cy + 1, 2, 3, p.b); R(x - 2, cy + 3, 5, 1, p.d);
+    pell(x, cy - 4, 2, 2, '#ffe4d0'); Rf(-2, cy - y - 7, 5, 2, p.d); Rf(1, cy - y - 4, 1, 1, '#3a2a3a');
+    if (tr >= 1) { Rf(2, cy - y, 1, 4, p.a); R(face > 0 ? x + 3 : x - 4, cy - 1, 1, 1, '#ffffff'); }
+    if (tr >= 2) { R(x - 3, cy - 9, 7, 1, p.g); R(x - 2, cy - 10, 1, 1, p.g); R(x + 2, cy - 10, 1, 1, p.g); R(x, cy - 11, 1, 1, '#ffffff'); }
+  } else if (f.type === 'diablillo') {
+    const cy = y - 7 - z, fl = Math.round(Math.sin(t * 12) * 1.5), ar = atk ? 1 : 0;
+    Rf(-8, cy - y - 4 + fl, 3, 3, p.d); Rf(-9, cy - y - 5 + fl, 2, 2, p.d); Rf(-6, cy - y + 3, 3, 1, p.d); Rf(-8, cy - y + 2, 2, 2, p.a);
+    pell(x, cy, 4, 4, p.b); pell(x + face, cy + 1, 2, 2, hi);
+    Rf(-3, cy - y - 6, 1, 2, '#f0e6d0'); Rf(2, cy - y - 6, 1, 2, '#f0e6d0');
+    Rf(0, cy - y - 2, 1, 1, p.g); Rf(2, cy - y - 2, 1, 1, p.g); Rf(1, cy - y + 1, 2, 1, p.d);
+    Rf(3 + ar, cy - y, 2, 2, p.a);
+    if (tr >= 1) { Rf(-1, cy - y - 8 + ((t * 8 | 0) % 2), 3, 2, p.a); Rf(0, cy - y - 9, 1, 1, p.g); Rf(-10, cy - y - 6 + fl, 2, 2, p.d); }
+    if (tr >= 2) { Rf(-4, cy - y - 8, 1, 3, '#f0e6d0'); Rf(3, cy - y - 8, 1, 3, '#f0e6d0'); Rf(-5, cy - y - 9, 1, 1, '#f0e6d0'); Rf(4, cy - y - 9, 1, 1, '#f0e6d0'); Rf(-5, cy - y + 1, 3, 4, p.d); Rf(-2, cy - y - 11, 5, 1, p.g); }
+  } else {
+    const sw = Math.round(Math.sin(t * 7)), lg = fr % 2, ar = atk ? 2 : 0;
+    Rf(-5 + ar, -4 + lg, 1, 3, p.d); Rf(-3 + ar, -4 - lg, 1, 3, p.d); Rf(2 + ar, -4 - lg, 1, 3, p.d); Rf(4 + ar, -4 + lg, 1, 3, p.d);
+    const tails = tr === 0 ? 1 : tr === 1 ? 2 : 3;
+    for (let k = 0; k < tails; k++) { const ty2 = -9 + sw + k * 2 - (tails - 1); Rf(-10 + ar, ty2, 5, 3, p.b); Rf(-12 + ar, ty2 - 1, 3, 3, tr ? p.g : p.a); }
+    Rf(-5 + ar, -8, 10, 4, p.b); Rf(-5 + ar, -8, 10, 1, hi); Rf(-3 + ar, -5, 7, 1, p.a);
+    Rf(4 + ar, -11, 5, 4, p.b); Rf(8 + ar, -9, 2, 2, p.a); Rf(4 + ar, -13, 1, 2, p.b); Rf(7 + ar, -13, 1, 2, p.b); Rf(6 + ar, -10, 1, 1, '#1a1410'); Rf(9 + ar, -9, 1, 1, '#1a1410');
+    if (tr >= 1) { Rf(4 + ar, -13, 1, 1, p.g); Rf(7 + ar, -13, 1, 1, p.g); }
+    if (tr >= 2) { Rf(2 + ar, -10, 2, 4, p.a); Rf(-1 + ar, -9, 2, 1, p.g); }
+  }
+  if (sc !== 1) ctx.restore();
+}
+function drawMinionEnt(e) {
+  const f = MF[e.f]; if (!f) return; const ty = MT[f.type];
+  pell(e.x, e.y, f.type === 'golem' ? 7 : 4, 1, 'rgba(0,0,0,.28)');
+  const fn = () => drawMinion(e.f, e.x, e.y, e.face, e.t || T, e.atkT > 0, e.z || 0, e.fr || 0);
+  const ghost = e.f === 'zorro6', ga = ctx.globalAlpha; if (ghost) ctx.globalAlpha = .7;
+  if (PERF.eco) { NOSH = true; fn(); NOSH = false; } else outlined(e.x, e.y, ty.size + (f.tier >= 2 ? 16 : 0), fn);
+  ctx.globalAlpha = ga;
+  if (ty.fly || f.tier >= 2) LIGHTS.push([e.x, e.y - 10 - (e.z || 0), 20 + f.tier * 6]);
+}
+const MURLC = {};
+function mURL(fid) {
+  if (MURLC[fid] === undefined) { try { const c = mk(32, 32), old = ctx; ctx = c.getContext('2d'); try { drawMinion(fid, 16, 30, 1, .3, false, 0, 0); } finally { ctx = old; } MURLC[fid] = c.toDataURL(); } catch (e) { MURLC[fid] = ''; } }
+  return MURLC[fid];
+}
+// ---------- menú ----------
+let mSel = 0, mNode = null;
+function mElName(el) { return el === 'x' ? 'Todos (cambia en cada disparo)' : el ? ELN[el] : 'Sin elemento'; }
+function tabEsp() {
+  if (!S.minions.length) return `<h2>Espíritus</h2><p>Aún no tienes espíritus aliados.</p><p class="mut">Habla con la Anciana Merel en Alba: tiene un cristal de pacto para ti. Los guardianes de las tres primeras mazmorras también liberan un espíritu al ser vencidos.</p>`;
+  mSel = clamp(mSel, 0, S.minions.length - 1); const m = S.minions[mSel], f = MF[m.f], ty = MT[f.type];
+  if (!mNode || !MF[mNode] || MF[mNode].type !== f.type) mNode = m.f;
+  const card = (x, i) => { const g = MF[x.f]; return `<div class="card${i === S.mq ? ' eq' : ''}${i === mSel ? ' sel' : ''}" data-a="msel:${i}" style="cursor:pointer"><div class="wname"><img class="wico big" src="${mURL(x.f)}" alt="">${esc(g.n)}</div><div class="mut">${MT[g.type].n} · ${MT[g.type].role} · ${MTIER[g.tier]} · ${mElName(g.el)}</div>
+    <div class="stat"><span>Nivel ${x.lvl}</span><div class="bar"><i style="width:${x.lvl >= MLVLMAX ? 100 : x.xp / mNeed(x.lvl) * 100}%;background:#d59cff"></i></div><span>${Math.round(mDmg(x))}</span></div>
+    <div class="btns">${i === S.mq ? '<button class="btn sec" disabled>Te acompaña</button>' : `<button class="btn" data-a="mlead:${i}">Llevar</button>`}</div></div>`; };
+  const mats = Object.keys(S.inv).filter(k => mFeedXP(k));
+  let tree = '';
+  const node = i => { const id = f.type + i, g = MF[id], seen = S.mseen[id]; let cls = 'mnode'; if (id === m.f) cls += ' cur'; else if (MPARENT[i] === f.i) cls += mCanEvo(m, id) ? ' ok' : ' next'; if (seen) cls += ' seen'; if (mNode === id) cls += ' pick';
+    return `<button class="${cls}" data-a="mnode:${id}"><img src="${mURL(id)}" alt=""><b>${esc(g.n)}</b><span>${g.req ? 'Nv ' + g.req.lvl + ' · ' + mElName(g.el) : 'Forma inicial'}</span></button>`; };
+  tree = `<div class="mtree"><div class="mcol">${node(0)}</div><div class="mcol">${node(1)}${node(2)}</div><div class="mcol">${node(3)}${node(4)}${node(5)}${node(6)}</div></div>`;
+  const g = MF[mNode];
+  let det = `<div class="card detail"><div class="wname"><img class="wico big" src="${mURL(g.id)}" alt="">${esc(g.n)}</div><div class="mut">${MTIER[g.tier]} · ${mElName(g.el)} · daño ×${MMUL[g.tier]}</div><p>${esc(g.d)}</p>`;
+  if (g.req && MPARENT[g.i] === f.i && g.id !== m.f) {
+    const rows = mReq(m, g.id); det += `<ul class="req">${rows.map(r => `<li class="${r.ok ? 'y' : 'n'}">${r.ok ? '✓' : '✗'} ${esc(r.k)} ${r.need} (tienes ${r.have})</li>`).join('')}</ul>`;
+    if (mCanEvo(m, g.id)) det += `<button class="btn" data-a="mevo:${g.id}">Evolucionar ahora</button>`;
+  } else if (g.req && g.id !== m.f) det += `<ul class="req"><li>Nivel ${g.req.lvl}</li>${Object.entries(g.req.it).map(([k, v]) => `<li>${esc(ITEMS[k].n)} ×${v}</li>`).join('')}</ul><p class="mut">Viene de ${esc(MF[f.type + MPARENT[g.i]].n)}.</p>`;
+  else if (g.id === m.f) det += `<p class="mut">Es la forma actual de tu espíritu.</p>`;
+  det += '</div>';
+  return `<h2>Espíritus</h2><p class="mut">Te acompaña uno a la vez. Ganan experiencia peleando y con los materiales que les das. Al llegar al nivel pedido evolucionan con materiales a una forma nueva, más fuerte y con elemento. No pierden su nivel al evolucionar.</p>
+  <div class="grid">${S.minions.map(card).join('')}</div>
+  <h3>${esc(f.n)} · ${ty.role}</h3><p class="mut">${esc(ty.d)}</p>
+  <h3>Potenciar a ${esc(f.n)}</h3>${mats.length ? `<div class="mats">${mats.map(k => `<div class="mat"><span><span class="dot" style="background:${matCol(ITEMS[k].mat)}"></span>${esc(ITEMS[k].n)} ×${S.inv[k]}<br><span class="mut">+${mFeedXP(k)} exp</span></span><button class="btn" data-a="mfeed:${k}" ${m.lvl >= MLVLMAX ? 'disabled' : ''}>Dar</button></div>`).join('')}</div>` : '<p class="mut">No tienes materiales para darle.</p>'}
+  <h3>Árbol de ${esc(ty.n.toLowerCase())}</h3><div class="treewrap" style="max-height:none">${tree}</div>${det}`;
+}
+function espAct(k, v) {
+  if (k === 'msel') { mSel = +v; mNode = null; }
+  else if (k === 'mlead') { S.mq = +v; mSel = +v; mNode = null; MIN = null; toast(MF[S.minions[S.mq].f].n + ' te acompaña'); }
+  else if (k === 'mfeed') mFeed(S.minions[mSel], v);
+  else if (k === 'mnode') mNode = v;
+  else if (k === 'mevo') { if (mEvolve(S.minions[mSel], v)) mNode = v; }
 }
 // ================= audio 8 bits =================
 const AU = { ctx: null, music: true, sfx: true, mg: null, sg: null, cur: null, want: null, step: 0, nextT: 0, tracks: {}, nb: null };
@@ -1955,6 +2222,7 @@ function hud(dt) {
   const hint = $('hint'); const showH = !touchUI && P.near && !paused; if (showH) setTxt('hint', 'Pulsa E o Espacio: ' + P.near.label); hint.classList.toggle('hidden', !showH);
   miniT -= dt; if (miniT <= 0) { miniT = .25; drawMini(); }
   coopHud();
+  { const m = curMin(); setTxt('mHud', m ? MF[m.f].n + ' · Nv ' + m.lvl : ''); }
 }
 let dq = [], dEnd = null, dlgOpen = false;
 function dialog(pages, onEnd) { dq = pages.slice(); dEnd = onEnd || null; dlgOpen = true; input.atkHeld = false; showPage(); updPause(); }
@@ -1970,7 +2238,7 @@ $('dlg').addEventListener('click', advDialog);
 // ================= menú =================
 let menuOpen = false, mTab = 'armas', menuW = 0, treeType = 'espada', menuNode = null, delArm = false;
 function updPause() { paused = !started || menuOpen || dlgOpen; }
-function tabs() { const t = [['armas', 'Armas'], ['arbol', 'Árbol'], ['bolsa', 'Bolsa'], ['heroe', 'Héroe'], ['mapa', 'Mapa']]; if (curZone === 0) t.push(['tienda', 'Tienda']); t.push(['coop', 'Cooperativo'], ['ajustes', 'Ajustes']); return t; }
+function tabs() { const t = [['armas', 'Armas'], ['arbol', 'Árbol'], ['esp', 'Espíritus'], ['bolsa', 'Bolsa'], ['heroe', 'Héroe'], ['mapa', 'Mapa']]; if (curZone === 0) t.push(['tienda', 'Tienda']); t.push(['coop', 'Cooperativo'], ['ajustes', 'Ajustes']); return t; }
 function openMenu(tab) {
   if (!started || P.dead) return; menuOpen = true; input.atkHeld = false; if (tab) mTab = tab; if (mTab === 'tienda' && curZone !== 0) mTab = 'armas';
   menuW = clamp(menuW, 0, S.weapons.length - 1); if (tab === 'arbol' || !menuNode) { treeType = node(S.weapons[menuW]).type; menuNode = S.weapons[menuW].id; }
@@ -2059,7 +2327,7 @@ function tabAjustes() {
 }
 function renderMenu() {
   $('tabs').innerHTML = tabs().map(([k, n]) => `<button class="${k === mTab ? 'on' : ''}" data-a="tab:${k}">${n}</button>`).join('');
-  const f = { armas: tabArmas, arbol: tabArbol, bolsa: tabBolsa, heroe: tabHeroe, mapa: tabMapa, tienda: tabTienda, coop: tabCoop, ajustes: tabAjustes }[mTab] || tabArmas;
+  const f = { armas: tabArmas, arbol: tabArbol, bolsa: tabBolsa, heroe: tabHeroe, mapa: tabMapa, tienda: tabTienda, coop: tabCoop, esp: tabEsp, ajustes: tabAjustes }[mTab] || tabArmas;
   const body = $('mBody'), st = body.scrollTop, tw = body.querySelector('.treewrap'), tsl = tw ? tw.scrollLeft : 0, tst = tw ? tw.scrollTop : 0;
   body.innerHTML = f(); body.scrollTop = st; const tw2 = body.querySelector('.treewrap'); if (tw2) { tw2.scrollLeft = tsl; tw2.scrollTop = tst; }
   if (mTab === 'mapa') drawBigMap();
@@ -2084,6 +2352,7 @@ function menuAct(a) {
   else if (k === 'save') { saveGame(); toast('Partida guardada'); }
   else if (k === 'eco') { PERF.eco = !PERF.eco; try { localStorage.setItem('ecosAlba_perf', JSON.stringify(PERF)); } catch (e) { } resize(); snapCam(); }
   else if (k === 'coop') coopAct(v);
+  else if (k[0] === 'm' && ['msel', 'mlead', 'mfeed', 'mnode', 'mevo'].includes(k)) espAct(k, v);
   else if (k === 'del') delArm = true;
   else if (k === 'del2') { try { localStorage.removeItem(SKEY); localStorage.removeItem(OLDKEY); } catch (e) { } location.reload(); return; }
   renderMenu();
@@ -2112,6 +2381,7 @@ function sanitize(d) {
   s.eq = clamp(s.eq | 0, 0, s.weapons.length - 1); for (const k in s.inv) if (!ITEMS[k]) delete s.inv[k];
   for (const k of ['dun', 'relics', 'bosses', 'chests', 'seen']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
   s.spawn = clamp(s.spawn | 0, 0, TOWNS.length - 1);
+  if (!Array.isArray(s.minions)) s.minions = []; s.minions = s.minions.filter(m => m && MF[m.f]).map(m => ({ f: m.f, lvl: clamp(m.lvl | 0 || 1, 1, MLVLMAX), xp: Math.max(0, +m.xp || 0) })); if (!s.mseen || typeof s.mseen !== 'object') s.mseen = {}; s.mq = s.minions.length ? clamp(s.mq | 0, 0, s.minions.length - 1) : -1;
   const rg = inb(s.x / 16 | 0, s.y / 16 | 0) && s.y < WH * 16 ? cellReg(s.x / 16 | 0, s.y / 16 | 0) : -1, okReg = rg === 0 || (rg > 0 && s.bosses[BOSSES[rg - 1].id]);
   if (!okReg || !inb(s.x / 16 | 0, s.y / 16 | 0) || s.y >= WH * 16 || solidT(s.x / 16 | 0, s.y / 16 | 0)) { const t = TOWNS[s.spawn]; s.x = t.x * 16 + 8; s.y = (t.y + 2) * 16 + 8; }
   if (false) { s.x = CX * 16 + 8; s.y = (CY + 2) * 16 + 8; }
@@ -2170,7 +2440,7 @@ function frame(ts) {
   const raw = (ts - last) / 1000 || 0, dt = Math.min(PERF.eco ? .07 : .05, raw); last = ts; T += dt;
   if (started && !paused && !PERF.eco && !fpsHint && raw > 0 && raw < 1) { fpsAcc += raw; fpsN++; if (fpsN >= 240) { if (fpsAcc / fpsN > .026) { fpsHint = true; toast('Si el juego va lento, activa Ahorro de batería en Menú, Ajustes'); } fpsAcc = 0; fpsN = 0; } }
   const guest = CO.on && CO.role === 'guest', sim = started && (!paused || (CO.on && CO.role === 'host'));
-  if (started && !paused) { S.time += dt; updPlayer(dt); }
+  if (started && !paused) { S.time += dt; updPlayer(dt); updMinion(dt); }
   if (sim) {
     if (!guest) {
       for (const e of enemies) if (!e.dead) updEnemy(e, dt);
@@ -2206,7 +2476,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sav
 function beginPlay(save) {
   auInit();
   S = save || newSave(); DUN = null; P.x = S.x; P.y = S.y; P.dead = false; P.inv = 1; S.hp = clamp(S.hp, 1, maxHp());
-  applyGates(); applyFog(); explore(); started = true; curZone = -1; enemies = []; projs = []; drops = []; boss = null;
+  applyGates(); applyFog(); explore(); started = true; curZone = -1; enemies = []; projs = []; drops = []; boss = null; MIN = null;
+  BOSSES.forEach((b, k) => { if (MBOSS[k] && S.bosses[b.id] && giveMin(MBOSS[k], true)) setTimeout(() => toast(MF[MBOSS[k] + '0'].n + ' se unió a ti por vencer a ' + b.n + '. Míralo en Menú, Espíritus', 'evo'), 1500 + k * 600); });
   $('title').classList.add('hidden'); $('hud').classList.remove('hidden'); if (touchUI) $('touch').classList.remove('hidden');
   snapCam(); updPause(); zoneCheck();
   if (!S.intro) {
@@ -2218,10 +2489,11 @@ function beginPlay(save) {
       ...(S.migrated ? [{ n: 'Anciana Merel', t: 'El valle cambió, pero tú conservas tu nivel, tus armas y tu bolsa. El camino empieza otra vez desde Alba.' }] : []),
       { n: 'Anciana Merel', t: touchUI ? 'Arrastra en la mitad izquierda de la pantalla para moverte. Toca Atacar para golpear, Rodar para esquivar y Poción para curarte.' : 'Muévete con WASD o las flechas. Espacio ataca y sirve para hablar, K o Mayús rueda y Q usa una poción. Tab abre el menú.' },
       { n: 'Anciana Merel', t: 'Tu Espada de Rama crecerá contigo. Habla con Dalia, la herrera, para aprender a hacerla evolucionar.' },
+      { n: 'Anciana Merel', t: 'Y no irás solo: te entrego a Guijarro, un pequeño gólem de piedra. Pelea a tu lado, crece contigo y puede evolucionar. Míralo en Menú, Espíritus.' },
       { n: 'Anciana Merel', t: 'Ten cuidado: los monstruos de ahora no perdonan. Esquiva rodando, cuida tus pociones y repara tu arma antes de que se rompa.' },
     ]);
-    saveGame();
-  }
+    giveMin('golem', true); saveGame();
+  } else if (!S.minions.some(m => MF[m.f].type === 'golem')) setTimeout(() => toast('La Anciana Merel de Alba tiene un regalo para ti', 'evo'), 1200);
 }
 function showEnding() {
   const el = $('ending'); el.classList.remove('hidden');
