@@ -1124,4 +1124,783 @@ function bossMgr() {
     if (DUN && DUN.bossRoom) { b = BOSSES[DUN.z - 1]; [hx, hy] = DUN.bossRoom; }
     else if (!DUN && DUN === null && S.altarLit && !S.bosses[FINALB.id]) { b = FINALB; hx = ALTAR[0] * 16 + 8; hy = (ALTAR[1] + 3) * 16; }
     if (b && !S.bosses[b.id] && dist(P.x, P.y, hx, hy) < 8 * 16) {
-      boss = mkBoss(b, hx, hy); enemies = enemies.filter(e => dist(e.x, e.y
+      boss = mkBoss(b, hx, hy); enemies = enemies.filter(e => dist(e.x, e.y, hx, hy) > 8 * 16);
+      $('bossbar').classList.remove('hidden'); $('bossN').textContent = b.n + ' · Nv ' + b.lv; banner(b.n, b === FINALB ? 'El eco sin alba' : 'Guardián corrompido'); setMusic('jefe'); sfx('boom'); shake = .4;
+    }
+  } else if (dist(P.x, P.y, boss.home[0], boss.home[1]) > 16 * 16) { boss = null; $('bossbar').classList.add('hidden'); setMusic(DUN ? 'mazmorra' : ZONES[ZK[curZone]].mus); toast('El guardián vuelve a su guarida'); }
+}
+// ======= NPC =======
+const NPAL = [
+  { skin: '#e8b996', hair: '#e8e8f0', shirt: '#7a5aa8', acc: '#d9c27a', belt: '#4a3a5a', pants: '#5a4a7a', boots: '#3a2a3a', robe: 1, bun: 1 },
+  { skin: '#d9a27a', hair: '#3a2a1a', shirt: '#c8963a', acc: '#7a3a2a', belt: '#5a3a22', pants: '#4a4a5a', boots: '#3a2a1a', hat: '#7a3a2a' },
+  { skin: '#c98a62', hair: '#c0503a', shirt: '#5a5a6a', acc: '#3a3a44', belt: '#7a5634', pants: '#3a3a44', boots: '#2a2a33', bun: 1 },
+];
+const TSHIRT = ['#7a5aa8', '#4a7a3a', '#a8a08a', '#6a4a3a', '#4a6a9a'];
+function initNpcs() {
+  npcs = [];
+  TOWNS.forEach((t, i) => {
+    const pos = { elder: [(t.x - 3) * 16 + 8, (t.y - 2) * 16 + 4, 0], shop: [(t.x + 6) * 16, (t.y + 3) * 16 + 2, 0], smith: [(t.x - 5) * 16 + 6, (t.y + 3) * 16 + 12, 1] };
+    t.npc.forEach(([role, id, n], k) => { const pal = Object.assign({}, NPAL[k]); if (i) { pal.shirt = shade(TSHIRT[i], k * .15); pal.hair = ['#e8e8f0', '#3a2a1a', '#8a5a2c'][(i + k) % 3]; } const [x, y, dir] = pos[role]; npcs.push({ id, role, town: i, n, x, y, dir, pal }); });
+  });
+  npcs.push({ id: 'pipo', role: 'kid', town: 0, n: 'Pipo', x: (CX + 2) * 16, y: (CY + 7) * 16, dir: 0, wander: 1, pal: { skin: '#f2c39b', hair: '#e0b040', shirt: '#d9463a', acc: '#ffffff', belt: '#5a3a22', pants: '#3b4a6b', boots: '#5a3a22' } });
+  npcs.push({ id: 'lia', role: 'kid', town: 0, n: 'Lía', x: (CX - 6) * 16, y: (CY - 5) * 16, dir: 0, wander: 1, pal: { skin: '#a8714f', hair: '#2a1a1a', shirt: '#7de38f', acc: '#ffe14a', belt: '#4a3a22', pants: '#5a4a7a', boots: '#3a2a1a', bun: 1 } });
+  npcs.forEach(n => { n.npc = true; n.hx = n.x; n.hy = n.y; n.t = rnd() * 3; n.fr = 0; });
+}
+function updNpcs(dt) {
+  for (const n of npcs) {
+    n.t += dt;
+    if (n.wander) { if (n.t > 2.5) { n.t = 0; const a = rnd() * TAU; n.vx = rnd() < .4 ? 0 : Math.cos(a) * 18; n.vy = rnd() < .4 ? 0 : Math.sin(a) * 18; } const vx = n.vx || 0, vy = n.vy || 0; if (dist(n.x + vx * dt, n.y + vy * dt, n.hx, n.hy) < 50) moveE(n, vx * dt, vy * dt, 3); if (Math.abs(vx) + Math.abs(vy) > 1) { n.fr = (n.t * 8 | 0) % 4; n.dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 1 : 2) : (vy < 0 ? 3 : 0); } else n.fr = 0; }
+    else if (dist(n.x, n.y, P.x, P.y) < 40) { const a = Math.atan2(P.y - n.y, P.x - n.x), c = Math.cos(a), s = Math.sin(a); n.dir = Math.abs(c) > Math.abs(s) ? (c < 0 ? 1 : 2) : (s < 0 ? 3 : 0); }
+  }
+}
+function talk(n) {
+  const nm = n.n, ti = n.town, b = BOSSES[ti], free = S.bosses[b.id];
+  if (n.role === 'elder') {
+    const pages = [];
+    if (ti === 0 && fragCount() === 0) pages.push(...STORY.intro.map(t => ({ n: nm, t })));
+    pages.push({ n: nm, t: STORY.lore[ti] });
+    if (!free) pages.push({ n: nm, t: 'Baja a ' + DNAMES[ti + 1] + ', junto al pueblo. Tiene ' + DFL[ti] + ' pisos y en el fondo espera ' + b.n + '. ' + STORY.hint[ti] });
+    else pages.push({ n: nm, t: 'Liberaste a ' + b.n + '. ' + (ti < 4 ? 'El camino hacia ' + TOWNS[ti + 1].n + ' está abierto.' : 'El camino al Santuario del Alba está abierto, al oeste.') });
+    if (!S.relics[ti + 1]) pages.push({ n: nm, t: 'La reliquia de esta tierra, la ' + RELICS[ti].n + ', descansa en el piso ' + RELICS[ti].fl + ' de la mazmorra. Sin ella no podrás reencender la Llama.' });
+    if (fragCount() >= 5 && relicCount() >= 5) pages.push({ n: nm, t: 'Tienes los cinco fragmentos y las cinco reliquias. Ve al Santuario del Alba y ponlas en el altar.' });
+    dialog(pages); return;
+  }
+  if (n.role === 'shop') { dialog([{ n: nm, t: ti === 0 ? '¡Bienvenido! Pociones, materiales y armas nuevas para empezar otra rama del árbol. ¿Qué te llevas?' : 'Llegaste hasta ' + TOWNS[ti].n + '. Tengo lo mismo que en Alba, aunque el camino encareció el viaje. ¿Qué te llevas?', o: [['Ver la tienda', () => openMenu('tienda')], ['Ahora no', null]] }]); return; }
+  if (n.role === 'smith') {
+    const w = W(), cost = 15 * (node(w).tier + 1) + Math.round((wMaxDur(w) - w.dur) * .6);
+    if (w.dur < wMaxDur(w)) { dialog([{ n: nm, t: 'Tu ' + node(w).name + ' está gastada (' + w.dur + ' de ' + wMaxDur(w) + '). Te la dejo como nueva por ' + cost + ' de oro.', o: [['Reparar por ' + cost, () => { if (S.gold < cost) { toast('No te alcanza el oro'); return; } S.gold -= cost; repairW(w); }], ['Ahora no', null]] }]); return; }
+    const pages = [];
+    if (ti === 0 && !S.dalia) { S.dalia = true; addItem('afilar', 1); pages.push({ n: nm, t: 'Así que tú eres Nilo, mi aprendiz más terco. Toma esta Piedra de afilar, invita la casa. La próxima te la cobro.' }); }
+    pages.push({ n: nm, t: 'Cada arma gana experiencia propia al golpear. Al subir de nivel te da un punto de mejora para fundir un material.' });
+    pages.push({ n: nm, t: 'Cada golpe la desgasta. Si se rompe pega muy flojo: repárala con Polvo de reparación o tráemela.' });
+    pages.push({ n: nm, t: 'Cuando cumple el nivel y los atributos que pide, evoluciona a una forma nueva y conserva todo lo ganado.', o: [['Ver el árbol', () => openMenu('arbol')], ['Mis armas', () => openMenu('armas')], ['Gracias', null]] });
+    dialog(pages); return;
+  }
+  const lines = n.id === 'pipo' ? ['¿Sabías que las babosas odian el fuego? ¡Se derriten!', 'Dicen que en las ruinas los esqueletos le temen a la luz.', 'Si ruedas en el momento justo, ¡no te pegan!'] : ['Mi abuela dice que el hielo frena hasta a los gólems.', 'Tobin vende lanzas y báculos. Cada arma tiene su propio árbol.', 'La fogata del centro te cura y guarda tu viaje.'];
+  dialog([{ n: nm, t: pick(lines) }]);
+}
+function altarTalk() {
+  const f = fragCount(), r = relicCount();
+  if (S.bosses[FINALB.id]) { dialog([{ n: 'Llama del Alba', t: 'La Llama arde alta sobre el altar. El valle duerme tranquilo.' }]); return; }
+  if (S.altarLit) { dialog([{ n: 'Altar', t: 'Umbra sigue aquí. Acércate al altar y enfréntalo.' }]); return; }
+  if (f < 5 || r < 5) { const miss = RELICS.map((x, i) => S.relics[i + 1] ? null : x.n + ' (' + DNAMES[i + 1] + ', piso ' + x.fl + ')').filter(Boolean); dialog([{ n: 'Altar del Alba', t: 'El brasero está frío. Tiene cinco huecos para fragmentos y cinco para reliquias.' }, { n: 'Nilo', t: 'Tengo ' + f + ' de 5 fragmentos y ' + r + ' de 5 reliquias.' + (miss.length ? ' Me falta: ' + miss.join('; ') + '.' : '') }]); return; }
+  dialog(STORY.altar.map(t => ({ n: t[0], t: t[1] })), () => { S.altarLit = true; saveGame(); shake = .6; sfx('boom'); });
+}
+const FINALB = { id: 'b6', n: 'Umbra, el Eco sin Alba', z: 7, lv: 26, hp: 3200, atk: 40, r: 14, kind: 'umbra', aff: { l: 2.5, f: 1, h: 1, r: 1, v: 1 }, pat: ['spiral', 'aimed', 'summon', 'ring', 'charge', 'breath'], minion: 'espectro', drops: ['perla', 'prisma', 'rubi'], col: '#b06cff' };
+const STORY = {
+  intro: ['Nilo, despierta. Anoche Umbra, el eco de la noche sin fin, apagó la Llama del Alba.', 'Umbra corrompió a los cinco guardianes que protegían el valle y cerró con sellos de sombra los caminos entre los pueblos.', 'Cada guardián se llevó un Fragmento de la Llama a lo más hondo de su mazmorra.'],
+  lore: [
+    'Hace siglos, los forjadores del valle encendieron la Llama del Alba con cinco reliquias. Mientras ardía, Umbra no podía tocar nuestro mundo.',
+    'Las raíces del bosque recuerdan el primer árbol, de cuya madera salieron los primeros mangos de las armas. Raízmadre lo cuidaba antes de enloquecer.',
+    'Caelmor fue el reino que juró proteger la Llama. Su coloso de piedra sigue de guardia, aunque ya no recuerda a quién sirve.',
+    'En estas minas se forjó el brasero de la Llama. La sierpe de magma dormía en la fragua para mantenerla caliente.',
+    'Nivaria era la guardiana más antigua. Umbra la encadenó en su palacio de hielo, y su frío ahora congela las cumbres.',
+  ],
+  hint: ['El Rey Gelatino odia el fuego.', 'Raízmadre no se mueve, pero llena la sala de espinas. El fuego la quema.', 'El coloso embiste con fuerza; el rayo atraviesa su armadura.', 'La sierpe escupe fuego; el hielo la debilita.', 'La dragona respira escarcha; el fuego es tu mejor aliado.'],
+  relic: ['Esta brasa sigue tibia después de tantos siglos. Tal vez la Llama no se ha perdido del todo.', 'Huele a bosque después de la lluvia. Dalia diría que de aquí salió el mango de su primer martillo.', 'Pesa más de lo que parece. Caelmor no olvidó su juramento.', 'El martillo vibra cuando lo acerco a mi arma, como si la reconociera.', 'La lágrima no se derrite en mis manos. Nivaria aún recuerda quién era.'],
+  freed: ['Gracias... Umbra me llenó de sombra. Toma el fragmento que guardaba y sigue al bosque.', 'Mis raíces vuelven a respirar. El camino a Caelmor ya no tiene sello.', 'Recuerdo mi juramento. Lleva el fragmento a la Llama, joven forjador.', 'La fragua vuelve a dormir tranquila. Sube a las cumbres; Nivaria te necesita.', 'Por fin libre... El santuario está al oeste. Umbra te esperará allí, Nilo. Ten cuidado.'],
+  altar: [['Altar del Alba', 'Colocas los cinco Fragmentos en el brasero y las cinco reliquias a su alrededor.'], ['Altar del Alba', 'La Brasa Dormida se enciende, la Semilla brota, la Corona brilla, el Martillo golpea solo y la Lágrima se convierte en lluvia tibia.'], ['Umbra', 'Pequeño forjador... ¿crees que una chispa basta contra la noche eterna? Ven, que yo mismo apago tu llama.']],
+  final: [['Umbra', 'No... la luz... otra vez...'], ['Llama del Alba', 'La Llama del Alba vuelve a arder, más alta que nunca. Su luz llega a los cinco pueblos.'], ['Anciana Merel', 'Lo lograste, Nilo. Los guardianes descansan y los caminos están abiertos para siempre.'], ['Nilo', 'Todavía quedan armas por forjar en el árbol. Creo que seguiré un rato más.']],
+};
+// ======= mazmorras =======
+let DUN = null;
+function enterDungeon(en, fl) {
+  DUN = { z: en.z, fl: fl || 1, key: false, ret: [en.x * 16 + 8, (en.y + 1) * 16 + 12], elite: false };
+  saveGame(); startFloor();
+}
+function startFloor() {
+  const z = DUN.z, nF = DFL[z - 1], last = DUN.fl >= nF, relic = !last && DUN.fl === RELICS[z - 1].fl, elite = !last && !relic && DUN.fl % 4 === 0;
+  const d = genDungeon(z, DUN.fl, last ? 'boss' : elite ? 'elite' : relic ? 'relic' : 'normal'), zd = ZONES[ZK[z]], b = BOSSES[z - 1];
+  enemies = []; projs = []; drops = []; boss = null; $('bossbar').classList.add('hidden'); DUN.bossRoom = null; DUN.elite = false; DUN.key = false;
+  P.x = d.start[0]; P.y = d.start[1]; P.inv = 1; P.kx = P.ky = 0;
+  const lv = zd.lv[0] + Math.round((DUN.fl - 1) / Math.max(1, nF - 1) * (zd.lv[1] - zd.lv[0] + 2)), cand = [];
+  for (const r of d.rooms.slice(1)) { if (last && r === d.end) continue; const n = DUN.fl >= nF * .6 ? ri(1, 3) : ri(1, 2); for (let k = 0; k < n; k++) { for (let t = 0; t < 12; t++) { const x = r.x + 1 + Math.floor(rnd() * (r.w - 2)), y = r.y + 1 + Math.floor(rnd() * (r.h - 2)); if (solidT(x, y)) continue; const e = mkEnemy(pick(zd.en), lv, x * 16 + 8, y * 16 + 12); e.dun = true; e.fly = false; enemies.push(e); if (r !== d.end) cand.push(e); break; } } }
+  if (elite) { const r = d.end, e = mkEnemy(pick(zd.en), lv + 2, r.cx * 16 + 8, (r.cy + 1) * 16 + 12); e.dun = true; e.fly = false; e.elite = true; e.key = true; e.hp = e.max = e.max * 4; e.atk *= 1.4; e.r = Math.round(e.r * 1.3); enemies.push(e); DUN.elite = true; }
+  else if (!last && cand.length) pick(cand).key = true;
+  if (relic && S.relics[z]) O[idx(d.relic.cx, d.relic.cy)] = 0;
+  if (last) { DUN.bossRoom = [d.end.cx * 16 + 8, d.end.cy * 16 + 12]; if (S.bosses[b.id]) O[idx(d.end.cx, d.end.cy - 1)] = 20; }
+  S.dun[z] = Math.max(S.dun[z] || 0, DUN.fl); dropDunChunks();
+  curZone = 6; snapCam(); setMusic('mazmorra'); sfx('boom');
+  banner(DNAMES[z], 'Piso ' + DUN.fl + ' de ' + nF + (last ? ' · guarida de ' + b.n : elite ? ' · un guardián tiene la llave' : relic && !S.relics[z] ? ' · se siente una reliquia cerca' : ' · busca la llave'));
+}
+function exitDungeon() {
+  if (!DUN) return; P.x = DUN.ret[0]; P.y = DUN.ret[1]; DUN = null; enemies = []; projs = []; drops = []; boss = null; $('bossbar').classList.add('hidden'); curZone = -1; snapCam(); saveGame();
+}
+function applyGates() {
+  GATES.forEach((g, k) => { const open = S && S.bosses[BOSSES[k].id]; for (const i of g.tiles) O[i] = open ? 0 : 23; });
+}
+// ================= render =================
+const FRT = new Uint8Array(16); [2, 3, 5, 7, 14, 15].forEach(g => FRT[g] = 1);
+const fkey = n => (n === 0 || n === 1) ? 0 : n === 6 ? 6 : n === 10 ? 10 : -1;
+let darkC = null, dctx = null;
+function snapCam() { cam.x = P.x - view.w / 2; cam.y = P.y - 8 - view.h / 2; clampCam(); }
+function clampCam() { cam.x = clamp(cam.x, 0, MW * 16 - view.w); const dn = started && P.y >= WH * 16; cam.y = clamp(cam.y, dn ? WH * 16 : 0, (dn ? MH : WH) * 16 - view.h); }
+const CHX = Math.ceil(MW / 16), CHY = Math.ceil(MH / 16), CHUNKS = new Map();
+function getChunk(a, b) {
+  const key = b * 64 + a; let ch = CHUNKS.get(key);
+  if (ch) { CHUNKS.delete(key); CHUNKS.set(key, ch); return ch; }
+  ch = buildChunk(a, b); CHUNKS.set(key, ch); if (CHUNKS.size > 30) CHUNKS.delete(CHUNKS.keys().next().value); return ch;
+}
+function dropDunChunks() { for (const k of [...CHUNKS.keys()]) if ((k >> 6) * 16 + 15 >= WH) CHUNKS.delete(k); }
+function buildChunk(a, b) {
+  const c = mk(256, 256), anim = [], torch = [], m = ctx; ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.setTransform(1, 0, 0, 1, -a * 256, -b * 256);
+  try {
+  for (let ty = b * 16; ty < Math.min(MH, b * 16 + 16); ty++) for (let tx = a * 16; tx < Math.min(MW, a * 16 + 16); tx++) {
+    const i = idx(tx, ty), g = G[i], arr = TILE[g];
+    const c = (g === 4 || g === 12) ? arr[0] : arr[(hash2(tx, ty, 9) * arr.length) | 0]; if (g === 4 || g === 12) anim.push([tx, ty, g]);
+    const X = tx * 16, Y = ty * 16; ctx.drawImage(c, X, Y);
+    if (FRT[g]) {
+      if (ty > 0) { const k = fkey(G[i - MW]); if (k >= 0) ctx.drawImage(FR[k][0], X, Y); }
+      if (ty < MH - 1) { const k = fkey(G[i + MW]); if (k >= 0) ctx.drawImage(FR[k][1], X, Y); }
+      if (tx > 0) { const k = fkey(G[i - 1]); if (k >= 0) ctx.drawImage(FR[k][2], X, Y); }
+      if (tx < MW - 1) { const k = fkey(G[i + 1]); if (k >= 0) ctx.drawImage(FR[k][3], X, Y); }
+    }
+    if (g === 4 && ty > 0 && G[i - MW] !== 4 && G[i - MW] !== 13) { R(X, Y, 16, 3, 'rgba(20,40,30,.35)'); R(X, Y + 3, 16, 1, 'rgba(180,230,255,.5)'); }
+    if (g === 12 && ty > 0 && G[i - MW] !== 12) R(X, Y, 16, 2, '#7a2a10');
+    if (g === 18 && ty < MH - 1 && G[i + MW] !== 18) { R(X, Y + 7, 16, 9, '#6e6355'); R(X, Y + 7, 16, 1, '#a89a86'); R(X + 2 + (tx % 3) * 4, Y + 9, 1, 5, '#5a5045'); R(X + 9, Y + 11, 4, 1, '#5a5045'); R(X, Y + 15, 16, 1, 'rgba(0,0,0,.25)'); }
+    if (g === 17 && ty < MH - 1 && G[i + MW] !== 17) { R(X, Y + 6, 16, 10, '#4a3f38'); for (let by = Y + 6; by < Y + 16; by += 4) { R(X, by, 16, 1, '#2e2622'); R(X + ((by >> 2) % 2 ? 4 : 11), by, 1, 4, '#2e2622'); } R(X, Y + 6, 16, 1, '#655649'); if (hash2(tx, ty, 77) < .18) { R(X + 7, Y + 8, 2, 5, '#5a3a22'); torch.push([tx, ty]); } }
+    if (g === 9 && ty < MH - 1 && G[i + MW] !== 9) { R(X, Y + 9, 16, 7, '#221c27'); R(X, Y + 9, 16, 1, '#2c2433'); R(X + 3, Y + 11, 1, 3, '#2c2433'); R(X + 11, Y + 12, 1, 2, '#2c2433'); }
+    const o = O[i]; if (ODECO[o]) { const a = OSPR[o], s = a[(hash2(tx, ty, 13) * a.length) | 0]; ctx.drawImage(s.c, X + s.dx, Y + s.dy); }
+  }
+  } finally { ctx = m; }
+  return { c, anim, torch };
+}
+function render() {
+  const vw = view.w, vh = view.h;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0f1a14'; ctx.fillRect(0, 0, vw, vh);
+  let sx = 0, sy = 0; if (shake > 0) { sx = (rnd() - .5) * 6 * Math.min(1, shake * 4); sy = (rnd() - .5) * 6 * Math.min(1, shake * 4); }
+  const cx = Math.round(cam.x + sx), cy = Math.round(cam.y + sy);
+  ctx.setTransform(1, 0, 0, 1, -cx, -cy);
+  LIGHTS.length = 0;
+  const tx0 = Math.max(0, Math.floor(cx / 16) - 1), ty0 = Math.max(0, Math.floor(cy / 16) - 1), tx1 = Math.min(MW - 1, Math.ceil((cx + vw) / 16) + 1), ty1 = Math.min(MH - 1, Math.ceil((cy + vh) / 16) + 3);
+  const af = Math.floor(T * 2.5) % 3;
+  const C0x = Math.max(0, Math.floor(cx / 256)), C1x = Math.min(CHX - 1, Math.floor((cx + vw) / 256)), C0y = Math.max(0, Math.floor(cy / 256)), C1y = Math.min(CHY - 1, Math.floor((cy + vh + 32) / 256));
+  for (let b = C0y; b <= C1y; b++) for (let a = C0x; a <= C1x; a++) {
+    const ch = getChunk(a, b); ctx.drawImage(ch.c, a * 256, b * 256);
+    for (const [tx, ty, g] of ch.anim) {
+      if (tx < tx0 || tx > tx1 || ty < ty0 || ty > ty1) continue; const X = tx * 16, Y = ty * 16, i = idx(tx, ty);
+      ctx.drawImage(TILE[g][(af + ((tx + ty) & 1)) % 3], X, Y);
+      if (g === 4 && ty > 0 && G[i - MW] !== 4 && G[i - MW] !== 13) { R(X, Y, 16, 3, 'rgba(20,40,30,.35)'); R(X, Y + 3, 16, 1, 'rgba(180,230,255,.5)'); }
+      if (g === 12 && ty > 0 && G[i - MW] !== 12) R(X, Y, 16, 2, '#7a2a10');
+    }
+    for (const [tx, ty] of ch.torch) { if (tx < tx0 || tx > tx1 || ty < ty0 || ty > ty1) continue; const X = tx * 16, Y = ty * 16; const fh = 3 + Math.round(Math.sin(T * 14 + tx) * 1.2); R(X + 7, Y + 8 - fh, 2, fh, '#ffb238'); R(X + 7, Y + 8 - fh, 1, 1, '#ffe27a'); LIGHTS.push([X + 8, Y + 6, 46]); }
+  }
+  // botín
+  for (const d of drops) {
+    const x = Math.round(d.x), y = Math.round(d.y), z = Math.round(d.z), bob = Math.round(Math.sin(d.t * 5) * 1);
+    pell(x, y, 3, 1, 'rgba(0,0,0,.3)');
+    if (d.kind === 'key') { const yy = y - 9 - z + bob; R(x - 3, yy, 4, 4, '#ffcf4a'); R(x - 2, yy + 1, 2, 2, '#1a1410'); R(x + 1, yy + 1, 5, 2, '#ffcf4a'); R(x + 4, yy + 3, 1, 2, '#ffcf4a'); LIGHTS.push([x, yy, 22]); }
+    else if (d.kind === 'gold') { R(x - 2, y - 5 - z + bob, 4, 4, '#d9a13a'); R(x - 1, y - 5 - z + bob, 2, 1, '#fff2a0'); R(x - 2, y - 2 - z + bob, 4, 1, '#a8741f'); }
+    else { const it = ITEMS[d.id], col = it.mat ? matCol(it.mat) : '#ff8a7a'; R(x - 3, y - 7 - z + bob, 6, 6, '#1a1410'); R(x - 2, y - 6 - z + bob, 4, 4, col); R(x - 2, y - 6 - z + bob, 1, 1, '#fff'); if ((T * 4 | 0) % 2) R(x + 2, y - 8 - z + bob, 1, 1, '#fff'); }
+  }
+  // entidades y objetos ordenados por profundidad
+  const ents = npcs.slice(); for (const e of enemies) ents.push(e); if (boss) ents.push(boss); if (started) ents.push(P);
+  ents.sort((a, b) => a.y - b.y);
+  let k = 0;
+  for (let ty = ty0; ty <= ty1; ty++) {
+    const base = ty * 16 + 13;
+    while (k < ents.length && ents[k].y < base) { const e = ents[k++]; if (e.x > cx - 90 && e.x < cx + vw + 90 && e.y > cy - 40 && e.y < cy + vh + 140) drawEnt(e); }
+    for (let tx = tx0; tx <= tx1; tx++) { const o = O[idx(tx, ty)]; if (o && !ODECO[o] && o !== 9) drawObj(o, tx, ty); }
+  }
+  while (k < ents.length) { const e = ents[k++]; if (e.x > cx - 90 && e.x < cx + vw + 90 && e.y > cy - 40 && e.y < cy + vh + 140) drawEnt(e); }
+  // proyectiles
+  for (const p of projs) { ctx.globalAlpha = .35; pell(p.x, p.y, p.r + 2, p.r + 2, p.col); ctx.globalAlpha = 1; pell(p.x, p.y, p.r, p.r, p.col); R(p.x - 1, p.y - 1, 2, 2, '#ffffff'); LIGHTS.push([p.x, p.y, 20]); }
+  for (const p of parts) { ctx.globalAlpha = clamp(p.life / p.max * 1.5, 0, 1); R(p.x, p.y, p.sz, p.sz, p.col); }
+  ctx.globalAlpha = 1;
+  for (const n of nums) { ctx.globalAlpha = clamp(n.life * 2, 0, 1); drawTxt(n.txt, n.x, n.y, n.col); }
+  ctx.globalAlpha = 1;
+  // indicador de interacción
+  if (P.near && !paused) { const n = P.near; let x, y; if (n.k === 'npc') { x = n.ref.x; y = n.ref.y - 24; } else if (n.k === 'chest') { x = n.ref.x * 16 + 8; y = n.ref.y * 16 - 4; } else if (n.k === 'dun') { x = n.ref.x * 16 + 8; y = n.ref.y * 16 - 22; } else if (n.k === 'down' || n.k === 'up') { x = P.x; y = P.y - 28; } else { x = CX * 16 + 8; y = CY * 16 - 8; } const b = Math.round(Math.sin(T * 6)); R(x - 3, y - 7 + b, 7, 9, '#1a1410'); R(x - 2, y - 6 + b, 5, 7, '#ffcf4a'); R(x, y - 5 + b, 1, 3, '#1a1410'); R(x, y - 1 + b, 1, 1, '#1a1410'); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  drawAmbient();
+  drawLight(cx, cy);
+}
+function drawEnt(e) {
+  if (e === P) { drawPlayer(); return; }
+  if (e.npc) { pell(e.x, e.y, 4, 1, 'rgba(0,0,0,.28)'); if (PERF.eco) hum(e.x, e.y, e.dir, e.fr, e.pal, false, { noShadow: 1 }); else outlined(e.x, e.y, 40, () => hum(e.x, e.y, e.dir, e.fr, e.pal, false)); return; }
+  if (e.boss) { pell(e.x, e.y, e.r, 3, 'rgba(0,0,0,.32)'); outlined(e.x, e.y, 128, () => drawBoss(e), e.st === 'charge' && e.wt > 0 && (T * 12 | 0) % 2 ? .7 : 1); return; }
+  const sz = e.elite || e.k === 'yeti' || e.k === 'golem' || e.k === 'armadura' ? 64 : 44;
+  pell(e.x, e.y, Math.max(3, e.r - 1), 1, 'rgba(0,0,0,.28)');
+  if (e.elite) { ctx.globalAlpha = .25 + Math.sin(T * 5) * .1; pell(e.x, e.y - e.r, e.r + 6, e.r + 4, '#ff4a3a'); ctx.globalAlpha = 1; }
+  if (PERF.eco && !e.elite) { const ga = ctx.globalAlpha; if (e.slow > 0 && (T * 6 | 0) % 2) ctx.globalAlpha = .6; NOSH = true; drawEnemy(e); NOSH = false; ctx.globalAlpha = ga; } else outlined(e.x, e.y, sz, () => { if (e.elite) { ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y)); ctx.scale(1.35, 1.35); ctx.translate(-Math.round(e.x), -Math.round(e.y)); drawEnemy(e); ctx.restore(); } else drawEnemy(e); }, e.slow > 0 && (T * 6 | 0) % 2 ? .6 : 1);
+  const top = Math.round(e.y - e.r * (e.elite ? 2.7 : 2) - 4 - (e.z || 0));
+  if (e.key) { const b = Math.round(Math.sin(T * 5)); R(e.x - 4, top - 10 + b, 4, 4, '#ffcf4a'); R(e.x - 3, top - 9 + b, 2, 2, '#1a1410'); R(e.x, top - 9 + b, 5, 2, '#ffcf4a'); R(e.x + 3, top - 7 + b, 1, 2, '#ffcf4a'); }
+  if (e.elite) for (let i = 0; i < 5; i++) R(e.x - 5 + i * 2, top - 8 - (i % 2) * 2, 2, 3, '#ffcf4a');
+  if (e.st === 'lwind' || e.st === 'wind') R(e.x - 1, top - 7, 2, 4, '#ff4a3a');
+  hpBar(e, Math.round(e.x), top - 2);
+}
+function drawObj(o, tx, ty) {
+  const X = tx * 16, Y = ty * 16;
+  if (o === 10) { // fogata
+    pell(X + 8, Y + 13, 7, 2, 'rgba(0,0,0,.3)');
+    for (let a = 0; a < 8; a++) R(X + 8 + Math.cos(a / 8 * TAU) * 6 - 1, Y + 11 + Math.sin(a / 8 * TAU) * 3 - 1, 3, 2, a % 2 ? '#8d8a85' : '#a9a6a0');
+    R(X + 3, Y + 10, 10, 2, '#6e4826'); R(X + 5, Y + 9, 6, 2, '#8a5a2c');
+    const big = S && S.bosses[FINALB.id] && TOWNMAP[idx(tx, ty)] === 1; LIGHTS.push([X + 8, Y + 4, big ? 110 : 80]);
+    for (let i = 0; i < 5; i++) { const h = (big ? 8 : 4) + Math.round(Math.sin(T * 13 + i * 1.7) * 2 + (i === 2 ? 4 : i % 2 ? 1 : 2)); R(X + 5 + i, Y + 10 - h, 1, h, i === 2 ? (big ? '#ffffff' : '#ffe27a') : (big ? '#7fe7ff' : '#ff9a2a')); R(X + 5 + i, Y + 10 - h, 1, 1, big ? '#ffcf4a' : '#ff5a2a'); }
+    ctx.globalAlpha = .12 + Math.sin(T * 9) * .03; pell(X + 8, Y + 8, 18, 12, '#ffb238'); ctx.globalAlpha = 1;
+    if (rnd() < .2) parts.push({ x: X + 6 + rnd() * 4, y: Y + 4, vx: (rnd() - .5) * 8, vy: -24, life: .6, max: .6, col: '#ffb238', sz: 1, g: 0 });
+    return;
+  }
+  if (o === 11) { const c = CHESTMAP[idx(tx, ty)]; const s = OSPR[11][c && chestOpen(c) ? 1 : 0]; ctx.drawImage(s.c, X + s.dx, Y + s.dy); if (c && !chestOpen(c) && (T * 3 | 0) % 4 === 0) R(X + 3 + (T * 7 % 9), Y + 3, 1, 1, '#fff'); return; }
+  if (o === 8) { const h = HOUSES.find(h => h[0] === tx && h[1] === ty); const built = !S || !h || h[4] === 0 || (h[4] === 1 && h[3] === 0) || S.bosses[BOSSES[h[3]].id]; const s = built ? OSPR[8][h ? h[2] : 0] : RUBBLE; ctx.drawImage(s.c, X + s.dx, Y + s.dy); if (built && NIGHT > .2) { ctx.globalAlpha = NIGHT; R(X + 9, Y - 6, 6, 4, '#ffd27a'); R(X + 34, Y - 6, 6, 4, '#ffd27a'); ctx.globalAlpha = 1; LIGHTS.push([X + 24, Y - 4, 40]); } return; }
+  if (o === 23) { const g = GATES.find(g => g.tiles.includes(idx(tx, ty))); const k = Math.sin(T * 3 + tx + ty) * .5 + .5; ctx.globalAlpha = .55 + k * .25; R(X + 1, Y - 12, 14, 26, '#2a1240'); ctx.globalAlpha = .7; for (let yy = -12; yy < 14; yy += 3) R(X + 2 + ((yy + (T * 20 | 0)) % 6 + 6) % 6 * 2, Y + yy, 2, 2, '#b06cff'); ctx.globalAlpha = 1; R(X + 6, Y - 4, 4, 4, '#e0b0ff'); R(X + 7, Y - 3, 2, 2, '#2a1240'); LIGHTS.push([X + 8, Y, 26]); return; }
+  if (o === 24) { const s = OSPR[24][0]; ctx.drawImage(s.c, X + s.dx, Y + s.dy); if (S && S.altarLit) { const big = S.bosses[FINALB.id]; for (let i = 0; i < 5; i++) { const h = (big ? 9 : 5) + Math.round(Math.sin(T * 13 + i * 1.7) * 2); R(X + 3 + i * 2, Y - 3 - h, 2, h, i === 2 ? '#ffffff' : big ? '#ffcf4a' : '#b06cff'); } LIGHTS.push([X + 8, Y - 6, big ? 120 : 60]); } return; }
+  if (o === 25) { const s = OSPR[25][0]; ctx.drawImage(s.c, X + s.dx, Y + s.dy); if (DUN && !S.relics[DUN.z]) { const b = Math.round(Math.sin(T * 3) * 2); ctx.globalAlpha = .35; pell(X + 8, Y - 2 + b, 7, 7, '#ffe14a'); ctx.globalAlpha = 1; R(X + 5, Y - 5 + b, 6, 6, '#ffe14a'); R(X + 6, Y - 4 + b, 2, 2, '#ffffff'); LIGHTS.push([X + 8, Y, 60]); } return; }
+  if (o === 22) { const s = OSPR[22][0]; ctx.drawImage(s.c, X + s.dx, Y + s.dy); const f = Math.round(Math.sin(T * 10) * 1); for (const fx of [X - 6, X + 22]) { R(fx, Y - 6, 2, 5, '#5a3a22'); R(fx, Y - 10 + f, 2, 4, '#ffb238'); R(fx, Y - 10 + f, 1, 1, '#ffe27a'); LIGHTS.push([fx + 1, Y - 8, 40]); } return; }
+  const a = OSPR[o]; if (!a) return; const s = a[(hash2(tx, ty, 13) * a.length) | 0];
+  ctx.drawImage(s.c, X + s.dx, Y + s.dy);
+  if (o === 15) { ctx.globalAlpha = .18 + Math.sin(T * 3 + tx) * .06; pell(X + 8, Y + 6, 10, 8, '#7fe7ff'); ctx.globalAlpha = 1; }
+}
+function drawHeld(w, x, y) {
+  const n = node(w), sp = wSprite(w.id), [ax, ay] = WANCH[n.type], dir = P.dir;
+  const hx = dir === 0 ? x + 4 : dir === 3 ? x - 4 : dir === 1 ? x - 2 : x + 2, hy = y - 5 - ((P.fr === 1 || P.fr === 3) ? 1 : 0);
+  ctx.save(); ctx.translate(hx, hy); if (dir === 1 || dir === 3) ctx.scale(-1, 1); ctx.drawImage(sp, -ax, -ay); ctx.restore();
+  if (n.tier >= 3 && (T * 3 | 0) % 3 === 0) parts.push({ x: hx + (rnd() - .5) * 8, y: hy - 6 - rnd() * 6, vx: 0, vy: -10, life: .4, max: .4, col: wColor(w), sz: 1, g: 0 });
+}
+function drawPlayer() {
+  const x = Math.round(P.x), y = Math.round(P.y), w = W();
+  if (P.dead) { pell(x, y, 5, 1, 'rgba(0,0,0,.3)'); R(x - 7, y - 4, 14, 4, HERO.shirt); R(x - 9, y - 5, 5, 5, HERO.skin); R(x - 10, y - 6, 4, 3, HERO.hair); return; }
+  const blink = P.inv > 0 && P.roll <= 0 && (T * 20 | 0) % 2; if (blink) ctx.globalAlpha = .45;
+  if (P.roll > 0) { pell(x, y, 4, 1, 'rgba(0,0,0,.28)'); const a = T * 28; pell(x, y - 5, 5, 4, HERO.shirt); R(x - 2 + Math.cos(a) * 2, y - 7 + Math.sin(a) * 2, 3, 3, HERO.hair); R(x - 1 - Math.cos(a) * 2, y - 6 - Math.sin(a) * 2, 3, 2, HERO.acc); }
+  else { pell(x, y, 4, 1, 'rgba(0,0,0,.28)'); outlined(x, y, 48, () => { if (P.dir === 3 && !P.swing) drawHeld(w, x, y); hum(x, y, P.dir, P.fr, HERO, P.hurt > 0); if (P.dir !== 3 && !P.swing) drawHeld(w, x, y); if (P.moving) { const sx = P.dir === 1 ? x + 4 : P.dir === 2 ? x - 5 : x + 3; R(sx, y - 9 - (P.fr % 2), 2, 1, HERO.acc); R(sx + (P.dir === 1 ? 1 : -1), y - 8, 1, 1, HERO.acc); } }); }
+  // bufanda al viento
+  ctx.globalAlpha = 1;
+  if (P.swing) drawSwing(P.swing, x, y - 7);
+}
+function drawSwing(sw, cx, cy) {
+  const p = sw.t / sw.dur, e = 1 - Math.pow(1 - p, 2.2), wt = WTYPES[sw.type], w = W(), sp = wSprite(w.id), [ax, ay] = WANCH[sw.type], tier = node(w).tier;
+  if (sw.type === 'espada' || sw.type === 'hacha') {
+    const rad = (sw.type === 'hacha' ? 18 : 16) + tier, th = (sw.type === 'hacha' ? 4 : 3) + (tier >> 1), a0 = sw.ang - wt.arc / 2, aEnd = a0 + wt.arc * e, aStart = Math.max(a0, aEnd - wt.arc * .8);
+    ctx.globalAlpha = 1 - p * .5;
+    for (let a = aStart; a <= aEnd; a += .06) { const t = (a - aStart) / (aEnd - aStart + .001); for (let r = rad - th; r <= rad; r++) R(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1, 1, t > .8 ? '#ffffff' : t > .4 ? sw.col : shade(sw.col.length === 7 ? sw.col : '#e6edf3', -.3)); }
+    ctx.globalAlpha = 1;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(aEnd + Math.PI / 4); ctx.drawImage(sp, -ax, -ay); ctx.restore();
+  } else if (sw.type === 'lanza') {
+    const ext = 4 + wt.reach * Math.sin(p * Math.PI) * .8;
+    ctx.save(); ctx.translate(cx + Math.cos(sw.ang) * ext, cy + Math.sin(sw.ang) * ext); ctx.rotate(sw.ang + Math.PI / 4); ctx.drawImage(sp, -ax, -ay); ctx.restore();
+    ctx.globalAlpha = .55; for (let r = 6; r < ext + 10; r += 2) R(cx + Math.cos(sw.ang) * r - Math.sin(sw.ang) * 3, cy + Math.sin(sw.ang) * r + Math.cos(sw.ang) * 3, 1, 1, sw.col); ctx.globalAlpha = 1;
+  } else {
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(sw.ang + Math.PI / 4); ctx.drawImage(sp, -ax, -ay); ctx.restore();
+    ctx.globalAlpha = 1 - p; pell(cx + Math.cos(sw.ang) * 12, cy + Math.sin(sw.ang) * 12, 4 + (tier >> 1), 4 + (tier >> 1), sw.col); ctx.globalAlpha = 1;
+  }
+}
+function hpBar(e, x, y) { if (e.hp >= e.max || e.boss) return; R(x - 7, y, 14, 3, '#1a0f0a'); R(x - 6, y + 1, Math.max(1, Math.round(12 * e.hp / e.max)), 1, '#ff5a4a'); }
+function drawEnemy(e) {
+  const fl = e.hurt > 0, c = v => fl ? '#ffffff' : v, x = Math.round(e.x), y = Math.round(e.y), z = Math.round(e.z || 0), f = e.face, fr = (e.t * 8 | 0) % 4;
+  const top = y - e.r * 2 - 4 - z;
+  switch (e.k) {
+    case 'babosa': { const sq = z > 0 ? -1 : (fr % 2); pell(x, y - 4 - z, 6 + sq, 4 - sq, c('#3f8f3a')); pell(x, y - 5 - z, 5 + sq, 3 - sq, c('#7fd35a')); R(x - 3, y - 7 - z, 2, 1, c('#c9f5a8')); R(x - 2 + f, y - 5 - z, 1, 2, '#1b2a1a'); R(x + 1 + f, y - 5 - z, 1, 2, '#1b2a1a'); break; }
+    case 'liebre': { const b = fr % 2; R(x - 5, y - 6 - b, 9, 5, c('#d8c8a8')); R(x - 5, y - 2, 9, 1, c('#b8a888')); R(x + (f > 0 ? 2 : -6), y - 9 - b, 4, 4, c('#e8d8b8')); R(x + (f > 0 ? 3 : -5), y - 13 - b, 1, 4, c('#e8d8b8')); R(x + (f > 0 ? 5 : -3), y - 12 - b, 1, 3, c('#f3c0c0')); R(x + (f > 0 ? 5 : -6), y - 11 - b, 1, 2, c('#f6f0e0')); R(x + (f > 0 ? 4 : -5), y - 8 - b, 1, 1, '#1b1b2a'); R(x + (f > 0 ? -6 : 4), y - 6 - b, 2, 2, c('#ffffff')); break; }
+    case 'lobo': { const l = fr % 2; R(x - 7, y - 9, 13, 5, c('#4a4a5e')); R(x - 7, y - 9, 13, 1, c('#6a6a80')); for (const lx of [-6, -3, 2, 4]) R(x + lx, y - 4, 2, 4 - (((lx > 0) === !!l) ? 1 : 0), c('#3a3a4c')); const hx = f > 0 ? x + 4 : x - 9; R(hx, y - 12, 5, 5, c('#55556a')); R(hx + (f > 0 ? 4 : -1), y - 10, 2, 2, c('#3a3a4c')); R(hx + (f > 0 ? 1 : 3), y - 14, 1, 2, c('#3a3a4c')); R(hx + (f > 0 ? 3 : 1), y - 11, 1, 1, '#ff4a3a'); R(f > 0 ? x - 10 : x + 6, y - 10 + l, 4, 2, c('#4a4a5e')); break; }
+    case 'hongo': { const b = fr % 2; R(x - 2, y - 6 + b, 5, 6 - b, c('#efe3cf')); pell(x, y - 8 + b, 6, 3, c('#9a4ad0')); pell(x, y - 9 + b, 5, 2, c('#b866d9')); R(x - 3, y - 10 + b, 2, 1, c('#f3d8ff')); R(x + 2, y - 9 + b, 1, 1, c('#f3d8ff')); R(x - 1, y - 4 + b, 1, 1, '#1b1b2a'); R(x + 1, y - 4 + b, 1, 1, '#1b1b2a'); break; }
+    case 'esqueleto': hum(x, y, f < 0 ? 1 : 2, fr, { skin: '#f3ecd8', hair: '#e2d9c0', shirt: '#cfc6ae', acc: '#a89f88', belt: '#7a705a', pants: '#cfc6ae', boots: '#a89f88' }, fl, { noShadow: 1 }); R(x - 2, y - 13, 1, 1, '#2a1a1a'); R(x + 1, y - 13, 1, 1, '#2a1a1a'); break;
+    case 'armadura': { ctx.save(); ctx.translate(x, y); ctx.scale(1.25, 1.25); hum(0, 0, f < 0 ? 1 : 2, fr, { skin: '#7a8090', hair: '#5a6070', shirt: '#8a90a0', acc: '#c8ccd2', belt: '#4a5060', pants: '#6a7080', boots: '#3a4050', visor: '#ff4a3a' }, fl, { noShadow: 1 }); ctx.restore(); R(x + (f > 0 ? 5 : -7), y - 18, 2, 12, c('#c8ccd2')); break; }
+    case 'murcielago': { const wv = fr % 2 ? 3 : -1; pell(x, y - 8 - z, 3, 3, c('#4a3a5e')); R(x - 9, y - 9 - z + wv, 6, 2, c('#3a2a4e')); R(x + 4, y - 9 - z + wv, 6, 2, c('#3a2a4e')); R(x - 7, y - 10 - z + wv * 1.5, 3, 1, c('#3a2a4e')); R(x + 5, y - 10 - z + wv * 1.5, 3, 1, c('#3a2a4e')); R(x - 1, y - 9 - z, 1, 1, '#ff4a3a'); R(x + 1, y - 9 - z, 1, 1, '#ff4a3a'); R(x - 2, y - 12 - z, 1, 2, c('#4a3a5e')); R(x + 2, y - 12 - z, 1, 2, c('#4a3a5e')); break; }
+    case 'golem': { const b = fr % 2; R(x - 8, y - 16 + b, 16, 12, c('#6f6c68')); R(x - 8, y - 16 + b, 16, 3, c('#8d8a85')); R(x - 11, y - 14 + b, 4, 9, c('#5f5c58')); R(x + 7, y - 14 + b, 4, 9, c('#5f5c58')); R(x - 6, y - 4, 4, 4, c('#5f5c58')); R(x + 2, y - 4, 4, 4, c('#5f5c58')); R(x - 4, y - 21 + b, 8, 6, c('#7b7874')); R(x - 2 + f, y - 19 + b, 1, 1, '#7fe7ff'); R(x + 1 + f, y - 19 + b, 1, 1, '#7fe7ff'); R(x - 3, y - 11 + b, 6, 1, c('#5a8a4a')); break; }
+    case 'salamandra': { const l = fr % 2; R(x - 7, y - 6, 13, 4, c('#e86a2a')); R(x - 7, y - 6, 13, 1, c('#ffa24a')); R(f > 0 ? x + 5 : x - 10, y - 8, 5, 4, c('#e86a2a')); R(f > 0 ? x + 8 : x - 9, y - 7, 1, 1, '#1b1b2a'); R(f > 0 ? x - 11 : x + 6, y - 5 + l, 5, 2, c('#c84a1a')); for (const lx of [-5, 3]) R(x + lx, y - 2 - l, 2, 2, c('#c84a1a')); if ((T * 5 | 0) % 2) R(x - 2, y - 8, 1, 1, '#ffe27a'); break; }
+    case 'espectro': { const w = Math.sin(e.t * 5) * 1.5; ctx.globalAlpha *= .85; pell(x, y - 12 - z, 5, 5, c('#bfeeff')); R(x - 5, y - 12 - z, 10, 6, c('#9fe6ff')); for (let i = 0; i < 5; i++) R(x - 5 + i * 2, y - 6 - z + ((i + (fr)) % 2), 2, 2, c('#9fe6ff')); R(x - 2, y - 14 - z, 1, 2, '#1b3a5a'); R(x + 2, y - 14 - z, 1, 2, '#1b3a5a'); R(x - 7 + w, y - 10 - z, 2, 3, c('#d9f6ff')); R(x + 6 - w, y - 10 - z, 2, 3, c('#d9f6ff')); ctx.globalAlpha = 1; break; }
+    case 'yeti': { ctx.save(); ctx.translate(x, y); ctx.scale(1.4, 1.4); hum(0, 0, f < 0 ? 1 : 2, fr, { skin: '#9fb6c8', hair: '#f3f6fa', shirt: '#e9f1f7', acc: '#ffffff', belt: '#d6e3ee', pants: '#d6e3ee', boots: '#9fb6c8' }, fl, { noShadow: 1 }); ctx.restore(); if (e.st === 'wind') R(x - 1, y - 30, 2, 4, '#ff4a3a'); break; }
+  }
+  ctx.globalAlpha = 1;
+}
+function drawBoss(e) {
+  const b = e.b, fl = e.hurt > 0, c = v => fl ? '#ffffff' : v, x = Math.round(e.x), y = Math.round(e.y), z = Math.round(e.z || 0), f = e.face, fr = (e.t * 6 | 0) % 4;
+  if (b.kind === 'slimeking') {
+    const sq = z > 2 ? -2 : (fr % 2) * 2;
+    pell(x, y - 12 - z, 16 + sq, 12 - sq, c('#3f8f3a')); pell(x, y - 13 - z, 15 + sq, 10 - sq, c('#7fd35a')); pell(x - 6, y - 18 - z, 4, 2, c('#c9f5a8'));
+    R(x - 6, y - 15 - z, 3, 4, '#1b2a1a'); R(x + 4, y - 15 - z, 3, 4, '#1b2a1a'); R(x - 3, y - 8 - z, 7, 1, '#1b2a1a');
+    const cy = y - 28 - z + sq; R(x - 7, cy, 14, 5, '#d9a13a'); for (let i = 0; i < 4; i++) R(x - 7 + i * 4, cy - 3, 2, 3, '#d9a13a'); R(x - 1, cy + 1, 2, 2, '#ff4a6a'); R(x - 7, cy, 14, 1, '#fff2a0');
+  } else if (b.kind === 'tree') {
+    R(x - 9, y - 30, 18, 30, c('#6e4826')); R(x - 9, y - 30, 4, 30, c('#8a5a2c')); R(x + 5, y - 30, 4, 30, c('#5c3a20'));
+    for (const [dx, w] of [[-14, 6], [9, 6]]) R(x + dx, y - 6, w, 6, c('#5c3a20'));
+    pell(x, y - 44, 24, 17, c('#24653a')); pell(x - 2, y - 47, 21, 14, c('#2f7d3a')); pell(x - 6, y - 51, 13, 8, c('#3f9a45')); pell(x - 9, y - 54, 6, 4, c('#58b552'));
+    const gl = e.st !== 'idle' ? '#ffe14a' : '#9ef07a'; R(x - 6, y - 24, 4, 3, gl); R(x + 2, y - 24, 4, 3, gl); R(x - 4, y - 15, 8, 2 + (fr % 2), '#2a1a0e');
+    for (let i = 0; i < 4; i++) { const a = e.t * .8 + i * 1.6; R(x + Math.cos(a) * 22, y - 40 + Math.sin(a) * 10, 2, 2, '#ff9ec7'); }
+  } else if (b.kind === 'colossus') {
+    ctx.save(); ctx.translate(x, y); ctx.scale(2.2, 2.2); hum(0, 0, f < 0 ? 1 : 2, fr, { skin: '#8a8270', hair: '#6a6252', shirt: '#a89f88', acc: '#ffe14a', belt: '#5a5242', pants: '#7a7262', boots: '#4a4232', visor: '#ffe14a' }, fl, { noShadow: 1 }); ctx.restore();
+    R(x + (f > 0 ? 9 : -13), y - 40, 4, 34, c('#c8ccd2')); R(x + (f > 0 ? 7 : -15), y - 12, 8, 3, c('#8a5a2c'));
+  } else if (b.kind === 'serpent') {
+    for (let i = e.trail.length - 1; i > 0; i -= 6) { const [sx, sy] = e.trail[i], rr = Math.max(3, 9 - i / 9); pell(sx, sy - 7, rr, rr * .8, c(i % 12 < 6 ? '#c84a1a' : '#e86a2a')); R(sx - 1, sy - 7 - rr * .8, 2, 2, c('#ffb238')); }
+    pell(x, y - 10, 10, 8, c('#e86a2a')); pell(x, y - 12, 9, 5, c('#ff8a3a')); R(x + f * 4 - 2, y - 14, 3, 3, '#ffe27a'); R(x + f * 4 - 1, y - 13, 1, 1, '#1b1b2a'); R(x + f * 9 - 2, y - 9, 5, 2, '#ffe27a');
+    if ((T * 8 | 0) % 2) R(x + f * 11, y - 8, 2, 1, '#ff4a2a');
+  } else if (b.kind === 'umbra') {
+    const wv = Math.sin(e.t * 4) * 3;
+    for (let i = 0; i < 9; i++) { const a = e.t * 1.5 + i / 9 * TAU; R(x + Math.cos(a) * 18, y - 22 - z + Math.sin(a) * 8, 2, 2, c('#b06cff')); }
+    pell(x, y - 18 - z, 11, 14, c('#1a0d26')); pell(x, y - 20 - z, 9, 11, c('#2a1240'));
+    for (let i = -2; i <= 2; i++) R(x + i * 4 - 1, y - 6 - z + Math.abs(i) * 2 + wv * (i % 2), 3, 5, c('#1a0d26'));
+    R(x - 5, y - 26 - z, 3, 2, '#ff4ad0'); R(x + 3, y - 26 - z, 3, 2, '#ff4ad0'); R(x - 3, y - 19 - z, 7, 1, '#ff4ad0');
+    R(x - 14, y - 22 - z + wv, 4, 10, c('#2a1240')); R(x + 11, y - 22 - z - wv, 4, 10, c('#2a1240'));
+  } else if (b.kind === 'dragon') {
+    const wv = Math.sin(e.t * 6) * 6;
+    ctx.fillStyle = c('#b8e2f6');
+    for (const s of [-1, 1]) { for (let i = 0; i < 18; i++) R(x + s * (8 + i), y - 30 - z - wv * (i / 18) + i * .5, 1, 14 - i * .6, c(i % 4 === 0 ? '#9fc6dc' : '#d9f2ff')); }
+    pell(x, y - 18 - z, 13, 9, c('#e9f1f7')); pell(x, y - 16 - z, 10, 5, c('#bfdcee'));
+    R(x + f * 10 - 4, y - 32 - z, 9, 7, c('#f3f6fa')); R(x + f * 15 - 2, y - 29 - z, 5, 3, c('#d6e3ee')); R(x + f * 11, y - 30 - z, 1, 1, '#2a6aa8'); R(x + f * 8 - 1, y - 35 - z, 2, 3, c('#9fc6dc'));
+    R(x - f * 12 - 5, y - 14 - z, 10, 3, c('#d6e3ee')); R(x - f * 20 - 2, y - 12 - z, 6, 2, c('#bfdcee'));
+    if (e.st === 'breath') { ctx.globalAlpha = .4; pell(x + f * 17, y - 28 - z, 4, 3, '#d9f6ff'); ctx.globalAlpha = 1; }
+  }
+  ctx.globalAlpha = 1;
+}
+function drawAmbient() {
+  const z = curZone, vw = view.w, vh = view.h;
+  const want = Math.round((z === 5 ? 70 : z === 2 ? 18 : z === 3 ? 14 : z === 1 ? 8 : 0) * (PERF.eco ? .4 : 1));
+  while (amb.length < want) amb.push({ x: rnd() * vw, y: rnd() * vh, s: rnd(), t: rnd() * 10 });
+  if (amb.length > want) amb.length = want;
+  const dt = 1 / 60;
+  for (const a of amb) {
+    if (z === 5) { a.y += (20 + a.s * 25) * dt; a.x += (-8 + Math.sin(T + a.t) * 6) * dt; R(a.x, a.y, a.s > .7 ? 2 : 1, a.s > .7 ? 2 : 1, '#ffffff'); }
+    else if (z === 2) { a.y += (10 + a.s * 8) * dt; a.x += Math.sin(T * 2 + a.t) * 14 * dt; R(a.x, a.y, 2, 1, a.s > .5 ? '#d98a3a' : '#7fd866'); }
+    else if (z === 3 || z === 1) { a.y -= 4 * dt; a.x += Math.sin(T + a.t) * 5 * dt; ctx.globalAlpha = .4 + Math.sin(T * 3 + a.t) * .3; R(a.x, a.y, 1, 1, z === 1 ? '#fff6a0' : '#f3ecd8'); ctx.globalAlpha = 1; }
+    if (a.y > vh + 4) { a.y = -4; a.x = rnd() * vw; } if (a.y < -6) { a.y = vh + 4; } if (a.x < -4) a.x = vw + 2; if (a.x > vw + 4) a.x = -2;
+  }
+}
+const LIGHTS = []; let NIGHT = 0, vigC = null, LSPR = null, GSPR = null;
+const PERF = { eco: false };
+function genLightSprites() {
+  LSPR = mk(64, 64); let v = LSPR.getContext('2d'), g = v.createRadialGradient(32, 32, 6, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); v.fillStyle = g; v.fillRect(0, 0, 64, 64);
+  GSPR = mk(64, 64); v = GSPR.getContext('2d'); g = v.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#ffb24a'); g.addColorStop(1, 'rgba(255,178,74,0)'); v.fillStyle = g; v.fillRect(0, 0, 64, 64);
+}
+function dayState() {
+  if (!S) return { a: 0, c: '#000' };
+  const t = (S.time / 600 + .3) % 1; // 10 minutos por día
+  if (t < .5) { NIGHT = 0; return { a: 0, c: '#000' }; }
+  if (t < .6) { const k = (t - .5) / .1; NIGHT = k * .5; return { a: k * .3, c: '#3a1a40' }; }
+  if (t < .88) { NIGHT = 1; return { a: .55, c: '#0a1030' }; }
+  const k = 1 - (t - .88) / .12; NIGHT = k; return { a: k * .55, c: '#0a1030' };
+}
+function drawLight(cx, cy) {
+  const vw = view.w, vh = view.h, ds = dayState();
+  let a = ds.a, col = ds.c;
+  if (curZone === 4) { a = .72; col = '#06030e'; } else if (curZone === 6) { a = .8; col = '#0a0604'; }
+  if (!started) a = 0;
+  if (a > 0) {
+    if (!darkC || darkC.width !== vw || darkC.height !== vh) { darkC = mk(vw, vh); dctx = darkC.getContext('2d'); }
+    dctx.globalCompositeOperation = 'source-over'; dctx.clearRect(0, 0, vw, vh); dctx.globalAlpha = a; dctx.fillStyle = col; dctx.fillRect(0, 0, vw, vh); dctx.globalAlpha = 1;
+    dctx.globalCompositeOperation = 'destination-out';
+    const hole = (x, y, r) => { if (x < -r || y < -r || x > vw + r || y > vh + r) return; dctx.drawImage(LSPR, x - r, y - r, r * 2, r * 2); };
+    hole(P.x - cx, P.y - 8 - cy, (curZone === 6 ? 95 : curZone === 4 ? 115 : 70) + Math.sin(T * 4) * 2);
+    for (const [x, y, r] of LIGHTS) hole(x - cx, y - cy, r);
+    if (curZone === 4) { const tx0 = Math.floor(cx / 16), ty0 = Math.floor(cy / 16); for (let ty = ty0; ty <= ty0 + vh / 16 + 1; ty++) for (let tx = tx0; tx <= tx0 + vw / 16 + 1; tx++) { if (!inb(tx, ty)) continue; const i = idx(tx, ty); if (O[i] === 15) hole(tx * 16 + 8 - cx, ty * 16 + 4 - cy, 34); else if (G[i] === 12 && (tx + ty) % 3 === 0) hole(tx * 16 + 8 - cx, ty * 16 + 8 - cy, 30); } }
+    if (boss) hole(boss.x - cx, boss.y - 12 - cy, 50);
+    ctx.drawImage(darkC, 0, 0);
+    // brillo cálido de las luces
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .1 * Math.min(1, a * 2);
+    if (!PERF.eco) for (const [x, y, r] of LIGHTS) { const rr = r * .7; if (x - cx < -rr || y - cy < -rr || x - cx > vw + rr || y - cy > vh + rr) continue; ctx.drawImage(GSPR, x - cx - rr, y - cy - rr, rr * 2, rr * 2); }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+  // tono cálido de aventura y viñeta
+  if (!vigC || vigC[0].width !== vw || vigC[0].height !== vh) { vigC = [0, 1].map(w => { const c = mk(vw, vh), v = c.getContext('2d'); if (w) { v.fillStyle = 'rgba(255,170,90,.08)'; v.fillRect(0, 0, vw, vh); } const g = v.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * .45, vw / 2, vh / 2, Math.max(vw, vh) * .75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(10,6,4,.45)'); v.fillStyle = g; v.fillRect(0, 0, vw, vh); return c; }); }
+  ctx.drawImage(vigC[started && NIGHT < .5 && curZone !== 6 && curZone !== 4 && curZone !== 5 ? 1 : 0], 0, 0);
+}
+// ======= minimapa =======
+let mapC = null, fogC = null;
+function genMap() {
+  mapC = mk(MW, WH); const m = mapC.getContext('2d'); const im = m.createImageData(MW, WH);
+  const oc = { 1: '#24653a', 2: '#22553a', 7: '#25563f', 5: '#857e70', 4: '#9a9283', 8: '#c0503a', 9: '#c0503a', 3: '#6f6c68' };
+  for (let i = 0; i < MW * WH; i++) { const col = oc[O[i]] || (PATH[i] && !GSOLID[G[i]] ? '#e2c48f' : GCOL[G[i]]); const v = parseInt(col.slice(1), 16); im.data[i * 4] = v >> 16; im.data[i * 4 + 1] = v >> 8 & 255; im.data[i * 4 + 2] = v & 255; im.data[i * 4 + 3] = 255; }
+  m.putImageData(im, 0, 0);
+  fogC = mk(MW, WH); const f = fogC.getContext('2d'); f.fillStyle = '#05080a'; f.fillRect(0, 0, MW, WH);
+}
+const CHW = MW / 8, CHH = WH / 8;
+function explore() {
+  const tx = P.x / 16 | 0, ty = P.y / 16 | 0, cx = tx >> 3, cy = ty >> 3; let arr = S.explored.split(''); if (arr.length !== CHW * CHH) arr = new Array(CHW * CHH).fill('0');
+  let ch = false; const f = fogC.getContext('2d');
+  for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 2; x <= cx + 2; x++) { if (x < 0 || y < 0 || x >= CHW || y >= CHH) continue; const i = y * CHW + x; if (arr[i] !== '1') { arr[i] = '1'; ch = true; f.clearRect(x * 8, y * 8, 8, 8); } }
+  if (ch) S.explored = arr.join('');
+}
+function applyFog() { const f = fogC.getContext('2d'); f.globalCompositeOperation = 'source-over'; f.fillStyle = '#05080a'; f.fillRect(0, 0, MW, WH); const s = S.explored; for (let i = 0; i < s.length; i++) if (s[i] === '1') f.clearRect((i % CHW) * 8, (i / CHW | 0) * 8, 8, 8); }
+function drawMini() {
+  const mc = $('mini').getContext('2d'); const px = P.x / 16, py = P.y / 16;
+  if (DUN) { mc.fillStyle = '#0a0604'; mc.fillRect(0, 0, 96, 72); const sx = Math.round(px - 48), sy = Math.round(py - 36); for (let y = 0; y < 72; y++) for (let x = 0; x < 96; x++) { const X = sx + x, Y = sy + y; if (!inb(X, Y) || Y < WH || Math.hypot(X - px, Y - py) > 22) continue; const i = idx(X, Y); if (G[i] === 16) { mc.fillStyle = O[i] === 19 ? '#7de38f' : O[i] === 20 ? '#ffcf4a' : '#6e6258'; mc.fillRect(x, y, 1, 1); } } for (const e of enemies) { if (dist(e.x, e.y, P.x, P.y) < 22 * 16) { mc.fillStyle = e.key || e.elite ? '#ffcf4a' : '#ff4a3a'; mc.fillRect(Math.round(e.x / 16 - sx) - 1, Math.round(e.y / 16 - sy) - 1, 2, 2); } } mc.fillStyle = '#ffffff'; mc.fillRect(47, 35, 3, 3); return; }
+  mc.fillStyle = '#000'; mc.fillRect(0, 0, 96, 72);
+  const sx = clamp(Math.round(px - 48), 0, MW - 96), sy = clamp(Math.round(py - 36), 0, WH - 72);
+  mc.drawImage(mapC, sx, sy, 96, 72, 0, 0, 96, 72); mc.drawImage(fogC, sx, sy, 96, 72, 0, 0, 96, 72);
+  for (const e of ENTR) { const x = e.x - sx, y = e.y - sy; if (x >= 0 && y >= 0 && x < 96 && y < 72) { mc.fillStyle = S.bosses[BOSSES[e.z - 1].id] ? '#7de38f' : '#c084ff'; mc.fillRect(x - 1, y - 1, 3, 3); } }
+  GATES.forEach((g, k) => { if (!S.bosses[BOSSES[k].id]) { mc.fillStyle = '#ff4a3a'; mc.fillRect(g.x - sx - 1, g.y - sy - 1, 3, 3); } });
+  for (const t of TOWNS) { mc.fillStyle = '#ffcf4a'; mc.fillRect(t.x - sx - 1, t.y - sy - 1, 3, 3); }
+  mc.fillStyle = (T * 4 | 0) % 2 ? '#ffffff' : '#ff8a3d'; mc.fillRect(Math.round(px - sx) - 1, Math.round(py - sy) - 1, 3, 3);
+}
+// ================= audio 8 bits =================
+const AU = { ctx: null, music: true, sfx: true, mg: null, sg: null, cur: null, want: null, step: 0, nextT: 0, tracks: {}, nb: null };
+const TRK = {
+  pueblo: { bpm: 92, root: 60, mode: [0, 2, 4, 5, 7, 9, 11], prog: [0, 5, 3, 4], seed: 3, lead: 'square', dens: .5, drum: 0, arp: 1 },
+  campo: { bpm: 124, root: 62, mode: [0, 2, 4, 5, 7, 9, 11], prog: [0, 4, 5, 3], seed: 7, lead: 'square', dens: .62, drum: 1, arp: 0 },
+  bosque: { bpm: 104, root: 57, mode: [0, 2, 3, 5, 7, 9, 10], prog: [0, 6, 5, 6], seed: 12, lead: 'triangle', dens: .5, drum: 1, arp: 1 },
+  ruinas: { bpm: 96, root: 62, mode: [0, 2, 3, 5, 7, 8, 10], prog: [0, 3, 5, 4], seed: 21, lead: 'square', dens: .45, drum: 1, arp: 0 },
+  cueva: { bpm: 78, root: 52, mode: [0, 1, 3, 5, 7, 8, 10], prog: [0, 1, 0, 6], seed: 33, lead: 'triangle', dens: .3, drum: 0, arp: 1 },
+  cumbres: { bpm: 88, root: 65, mode: [0, 2, 4, 6, 7, 9, 11], prog: [0, 1, 0, 4], seed: 41, lead: 'triangle', dens: .4, drum: 0, arp: 1 },
+  mazmorra: { bpm: 84, root: 50, mode: [0, 2, 3, 5, 7, 8, 11], prog: [0, 5, 3, 4], seed: 61, lead: 'triangle', dens: .35, drum: 1, arp: 1 },
+  jefe: { bpm: 150, root: 60, mode: [0, 2, 3, 5, 7, 8, 10], prog: [0, 5, 6, 0], seed: 55, lead: 'square', dens: .78, drum: 2, arp: 0 },
+};
+const midiF = m => 440 * Math.pow(2, (m - 69) / 12);
+function degM(d, deg, oct) { const n = d.mode.length, o = Math.floor(deg / n); return d.root + d.mode[((deg % n) + n) % n] + 12 * (o + oct); }
+function buildTrack(d) {
+  const r = mulberry(d.seed), lead = [], bass = [], arp = [], drum = []; const motif = [[], []];
+  for (let b = 0; b < 2; b++) { let hold = 0; for (let s = 0; s < 16; s++) { if (hold > 0) { hold--; motif[b].push(null); continue; } if (r() < d.dens * (s % 2 ? .55 : 1)) { const off = [0, 2, 4, 4, 7, 2, 0, 5][(r() * 8) | 0] + (r() < .2 ? 1 : 0); const len = r() < .3 ? 4 : r() < .5 ? 2 : 1; hold = len - 1; motif[b].push({ off, len }); } else motif[b].push(null); } }
+  for (let b = 0; b < 4; b++) { const cd = d.prog[b]; for (let s = 0; s < 16; s++) {
+    const m = motif[b % 2][s]; lead.push(m ? { m: degM(d, cd + m.off, 1), len: m.len } : null);
+    bass.push(s % 4 === 0 || (d.drum === 2 && s % 2 === 0) ? { m: degM(d, cd + (d.drum === 2 && s % 4 === 2 ? 4 : 0), -1), len: d.drum === 2 ? 1 : 3 } : null);
+    arp.push(d.arp && s % 2 === 0 ? { m: degM(d, cd + [0, 2, 4, 7][(s / 2) % 4], 0), len: 1 } : null);
+    drum.push(d.drum ? (s % 8 === 0 ? 'k' : s % 8 === 4 ? 's' : (s % 2 === 0 || d.drum === 2) ? 'h' : null) : (s % 16 === 0 ? 'k' : null));
+  } }
+  return { lead, bass, arp, drum, d };
+}
+function auInit() {
+  if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume().catch(() => { }); return; }
+  try {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return; AU.ctx = new C();
+    const m = AU.ctx.createGain(); m.gain.value = .55; m.connect(AU.ctx.destination);
+    AU.mg = AU.ctx.createGain(); AU.mg.gain.value = AU.music ? .13 : 0; AU.mg.connect(m);
+    AU.sg = AU.ctx.createGain(); AU.sg.gain.value = AU.sfx ? .32 : 0; AU.sg.connect(m);
+    const nb = AU.ctx.createBuffer(1, AU.ctx.sampleRate * .5, AU.ctx.sampleRate), dd = nb.getChannelData(0); for (let i = 0; i < dd.length; i++) dd[i] = Math.random() * 2 - 1; AU.nb = nb;
+    for (const k in TRK) AU.tracks[k] = buildTrack(TRK[k]);
+    AU.nextT = AU.ctx.currentTime + .1;
+    setInterval(auTick, 25);
+  } catch (e) { AU.ctx = null; }
+}
+function tone(t, f, dur, type, vol, dest, f2) { const c = AU.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + .03); }
+function noise(t, dur, vol, dest, hp) { const c = AU.ctx, s = c.createBufferSource(), g = c.createGain(), fl = c.createBiquadFilter(); s.buffer = AU.nb; fl.type = 'highpass'; fl.frequency.value = hp || 1000; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(fl); fl.connect(g); g.connect(dest); s.start(t); s.stop(t + dur + .02); }
+function auTick() {
+  const c = AU.ctx; if (!c || c.state !== 'running') return;
+  while (AU.nextT < c.currentTime + .15) {
+    if (AU.want !== AU.cur && AU.step % 16 === 0) { AU.cur = AU.want; AU.step = 0; }
+    const tr = AU.tracks[AU.cur];
+    const sd = tr ? 60 / tr.d.bpm / 4 : .1;
+    if (tr && AU.music) {
+      const s = AU.step % 64, t = AU.nextT;
+      const l = tr.lead[s]; if (l) tone(t, midiF(l.m), sd * l.len * .95, tr.d.lead, .22, AU.mg);
+      const b = tr.bass[s]; if (b) tone(t, midiF(b.m), sd * b.len * .9, 'triangle', .45, AU.mg);
+      const a = tr.arp[s]; if (a) tone(t, midiF(a.m + 12), sd * .8, 'square', .06, AU.mg);
+      const dr = tr.drum[s]; if (dr === 'k') tone(t, 140, .12, 'sine', .7, AU.mg, 40); else if (dr === 's') noise(t, .1, .35, AU.mg, 1500); else if (dr === 'h') noise(t, .03, .12, AU.mg, 6000);
+    }
+    AU.nextT += sd; AU.step++;
+  }
+}
+function setMusic(k) { AU.want = k; }
+function sfx(n) {
+  const c = AU.ctx; if (!c || !AU.sfx || c.state !== 'running') return; const t = c.currentTime, d = AU.sg;
+  switch (n) {
+    case 'swing': noise(t, .08, .25, d, 2500); break;
+    case 'heavy': noise(t, .16, .35, d, 800); tone(t, 180, .12, 'square', .15, d, 80); break;
+    case 'magic': tone(t, 880, .14, 'triangle', .3, d, 1500); break;
+    case 'hit': tone(t, 300, .07, 'square', .25, d, 120); noise(t, .05, .2, d, 1200); break;
+    case 'hurt': tone(t, 220, .2, 'sawtooth', .25, d, 70); break;
+    case 'die': tone(t, 500, .15, 'square', .2, d, 60); noise(t, .12, .2, d, 600); break;
+    case 'bossdie': for (let i = 0; i < 6; i++) { noise(t + i * .12, .2, .35, d, 300); tone(t + i * .12, 200 - i * 20, .2, 'square', .2, d, 50); } break;
+    case 'coin': tone(t, 988, .06, 'square', .18, d); tone(t + .06, 1319, .12, 'square', .18, d); break;
+    case 'item': [660, 880, 1100].forEach((f, i) => tone(t + i * .06, f, .1, 'triangle', .3, d)); break;
+    case 'lvl': [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(t + i * .08, f, .14, 'square', .2, d)); break;
+    case 'wlvl': [784, 988, 1175].forEach((f, i) => tone(t + i * .07, f, .12, 'triangle', .35, d)); break;
+    case 'evo': [392, 523, 659, 784, 1047, 1319, 1568].forEach((f, i) => { tone(t + i * .09, f, .3, 'square', .18, d); tone(t + i * .09, f / 2, .3, 'triangle', .3, d); }); break;
+    case 'mat': tone(t, 600, .08, 'triangle', .3, d, 1200); noise(t, .1, .15, d, 3000); break;
+    case 'roll': noise(t, .15, .2, d, 400); break;
+    case 'chest': [440, 554, 659, 880].forEach((f, i) => tone(t + i * .08, f, .16, 'square', .2, d)); break;
+    case 'heal': [523, 784, 1047].forEach((f, i) => tone(t + i * .1, f, .2, 'sine', .35, d)); break;
+    case 'eshot': tone(t, 400, .1, 'square', .1, d, 250); break;
+    case 'boom': tone(t, 90, .35, 'sine', .7, d, 30); noise(t, .25, .3, d, 200); break;
+    case 'dead': [392, 330, 262, 196].forEach((f, i) => tone(t + i * .18, f, .25, 'triangle', .35, d)); break;
+    case 'ui': tone(t, 700, .04, 'square', .12, d); break;
+  }
+}
+function setAudioPrefs() { if (AU.mg) AU.mg.gain.value = AU.music ? .13 : 0; if (AU.sg) AU.sg.gain.value = AU.sfx ? .32 : 0; try { localStorage.setItem('ecosAlba_audio', JSON.stringify({ m: AU.music, s: AU.sfx })); } catch (e) { } }
+
+// ================= HUD, avisos y diálogos =================
+let bannerT = null;
+function banner(t, s) { const b = $('banner'); b.innerHTML = esc(t) + (s ? '<small>' + esc(s) + '</small>' : ''); b.style.opacity = 1; clearTimeout(bannerT); bannerT = setTimeout(() => b.style.opacity = 0, 2300); }
+function toast(t, kind) { const box = $('toasts'); while (box.children.length > 3) box.firstChild.remove(); const d = document.createElement('div'); d.className = 'toast'; if (kind === 'evo') d.style.borderColor = '#7de38f'; if (kind === 'lvl') d.style.borderColor = '#6fd6ff'; d.textContent = t; box.appendChild(d); setTimeout(() => d.remove(), 2700); }
+const hc = {};
+function setTxt(id, v) { if (hc[id] !== v) { hc[id] = v; $(id).textContent = v; } }
+function setW(id, v) { v = Math.round(clamp(v, 0, 1) * 1000) / 10 + '%'; if (hc[id] !== v) { hc[id] = v; $(id).style.width = v; } }
+let miniT = 0;
+function hud(dt) {
+  if (!S) return; const w = W(), n = node(w);
+  setTxt('hLv', 'Nv ' + S.lvl); setW('hpF', S.hp / maxHp()); setTxt('hpT', Math.max(0, Math.ceil(S.hp)) + ' / ' + maxHp());
+  setW('xpF', S.xp / xpNeed(S.lvl)); setTxt('hWn', n.name); setTxt('hWl', 'Nv ' + w.lvl + ' · ' + (w.dur > 0 ? w.dur + '/' + wMaxDur(w) : 'ROTA') + (w.pm ? ' · ' + w.pm + ' PM' : '')); { const hw = $('hW'); const col = w.dur <= 0 ? '#ff7a6a' : w.dur <= wMaxDur(w) * .2 ? '#ffb238' : ''; if (hc.hwc !== col) { hc.hwc = col; hw.style.color = col; } }
+  setW('wxpF', w.lvl >= TMAXL[n.tier] ? 1 : w.xp / wNeed(w)); setTxt('hGold', S.gold + ' oro');
+  setTxt('bPn', String((S.inv.pocion || 0) + (S.inv.elixir || 0)));
+  setTxt('bA', P.near ? P.near.label : 'Atacar');
+  if (boss) setW('bossF', boss.hp / boss.max);
+  const hint = $('hint'); const showH = !touchUI && P.near && !paused; if (showH) setTxt('hint', 'Pulsa E o Espacio: ' + P.near.label); hint.classList.toggle('hidden', !showH);
+  miniT -= dt; if (miniT <= 0) { miniT = .25; drawMini(); }
+}
+let dq = [], dEnd = null, dlgOpen = false;
+function dialog(pages, onEnd) { dq = pages.slice(); dEnd = onEnd || null; dlgOpen = true; input.atkHeld = false; showPage(); updPause(); }
+function showPage() {
+  const p = dq[0]; if (!p) { $('dlg').classList.add('hidden'); dlgOpen = false; updPause(); const f = dEnd; dEnd = null; if (f) f(); return; }
+  $('dlg').classList.remove('hidden'); $('dlgName').textContent = p.n || ''; $('dlgText').textContent = p.t; const o = $('dlgOpts'); o.innerHTML = '';
+  $('dlgMore').classList.toggle('hidden', !!p.o);
+  if (p.o) p.o.forEach(([lab, fn], i) => { const b = document.createElement('button'); b.className = 'btn' + (i ? ' sec' : ''); b.textContent = lab; b.onclick = ev => { ev.stopPropagation(); dq = []; $('dlg').classList.add('hidden'); dlgOpen = false; dEnd = null; updPause(); sfx('ui'); if (fn) fn(); }; o.appendChild(b); });
+}
+function advDialog() { const p = dq[0]; if (!p || p.o) return; dq.shift(); sfx('ui'); showPage(); }
+$('dlg').addEventListener('click', advDialog);
+
+// ================= menú =================
+let menuOpen = false, mTab = 'armas', menuW = 0, treeType = 'espada', menuNode = null, delArm = false;
+function updPause() { paused = !started || menuOpen || dlgOpen; }
+function tabs() { const t = [['armas', 'Armas'], ['arbol', 'Árbol'], ['bolsa', 'Bolsa'], ['heroe', 'Héroe'], ['mapa', 'Mapa']]; if (curZone === 0) t.push(['tienda', 'Tienda']); t.push(['ajustes', 'Ajustes']); return t; }
+function openMenu(tab) {
+  if (!started || P.dead) return; menuOpen = true; input.atkHeld = false; if (tab) mTab = tab; if (mTab === 'tienda' && curZone !== 0) mTab = 'armas';
+  menuW = clamp(menuW, 0, S.weapons.length - 1); if (tab === 'arbol' || !menuNode) { treeType = node(S.weapons[menuW]).type; menuNode = S.weapons[menuW].id; }
+  delArm = false; $('menu').classList.remove('hidden'); renderMenu(); updPause(); sfx('ui');
+}
+function closeMenu() { menuOpen = false; $('menu').classList.add('hidden'); updPause(); }
+function statRows(w) { const cap = TCAP[node(w).tier]; return ['atq', ...ELS].map(k => `<div class="stat"><span>${STN[k]}</span><div class="bar"><i style="width:${w.s[k] / cap * 100}%;background:${k === 'atq' ? '#c8ccd2' : ELC[k]}"></i></div><span>${w.s[k]}</span></div>`).join(''); }
+function wCard(w, i) {
+  const n = node(w), mx = TMAXL[n.tier], dom = domEl(w), ready = evoReady(w).length;
+  return `<div class="card${i === S.eq ? ' eq' : ''}${i === menuW ? ' sel' : ''}"><div class="wname"><img class="wico" src="${wURL(w.id)}" alt="">${esc(n.name)}</div><div class="mut">${WTYPES[n.type].n} · ${TIERN[n.tier]}${i === S.eq ? ' · equipada' : ''}</div>
+  <div class="stat"><span>Nivel ${w.lvl}/${mx}</span><div class="bar"><i style="width:${w.lvl >= mx ? 100 : w.xp / wNeed(w) * 100}%;background:#ffcf4a"></i></div><span>${w.pm} PM</span></div><div class="stat"><span>Desgaste</span><div class="bar"><i style="width:${w.dur / wMaxDur(w) * 100}%;background:${w.dur <= wMaxDur(w) * .2 ? '#ff7a6a' : '#9fd8ff'}"></i></div><span>${w.dur > 0 ? w.dur : 'rota'}</span></div>${statRows(w)}
+  <div class="mut">Efecto: ${dom ? esc(EFX[dom]) : 'ninguno (llega a 20 en un elemento)'}${ready ? ' · <b style="color:#7de38f">puede evolucionar</b>' : ''}</div>
+  <div class="btns">${i !== S.eq ? `<button class="btn" data-a="eq:${i}">Equipar</button>` : ''}${i !== menuW ? `<button class="btn sec" data-a="sel:${i}">Mejorar esta</button>` : ''}${w.dur < wMaxDur(w) && S.inv.polvo ? `<button class="btn sec" data-a="fix:${i}">Reparar (polvo)</button>` : ''}<button class="btn sec" data-a="tree:${i}">Ver en el árbol</button></div></div>`;
+}
+function evoBox(w) {
+  const n = node(w); if (!n.children.length) return '<p class="mut">Esta arma ya alcanzó su forma legendaria.</p>';
+  return n.children.map(cid => { const c = WEAP[cid], rows = reqCheck(w, cid), ok = rows.every(r => r.ok); return `<div class="card"><div class="wname"><img class="wico" src="${wURL(cid)}" alt="">${esc(c.name)}</div><div class="mut">${TIERN[c.tier]} · al evolucionar: ${matDesc(c.gain)}</div><ul class="req">${rows.map(r => `<li class="${r.ok ? 'y' : 'n'}">${r.ok ? '✓' : '✗'} ${STN[r.k]} ${r.need} (tienes ${r.have})</li>`).join('')}</ul>${ok ? `<button class="btn" data-a="evo:${cid}">Evolucionar</button>` : ''}</div>`; }).join('');
+}
+function tabArmas() {
+  const w = S.weapons[menuW], mats = Object.keys(S.inv).filter(k => ITEMS[k].mat);
+  return `<h2>Tus armas</h2><p class="mut">Cada arma sube de nivel al golpear y cada nivel da 1 punto de mejora (PM) para fundir un material. Cada golpe la desgasta: si se rompe pega muy flojo. Puedes llevar hasta 8 armas.</p>
+  <div class="grid">${S.weapons.map(wCard).join('')}</div>
+  <h3>Fundir materiales en ${esc(node(w).name)} · ${w.pm} PM disponibles</h3>
+  ${mats.length ? `<div class="mats">${mats.map(k => `<div class="mat"><span><span class="dot" style="background:${matCol(ITEMS[k].mat)}"></span>${esc(ITEMS[k].n)} ×${S.inv[k]}<br><span class="mut">${matDesc(ITEMS[k].mat)}</span></span><button class="btn" data-a="mat:${k}" ${w.pm < 1 ? 'disabled' : ''}>Fundir</button></div>`).join('')}</div>` : '<p class="mut">No tienes materiales. Los sueltan algunos enemigos, salen de cofres y de mazmorras, y Tobin vende los básicos.</p>'}
+  <h3>Evoluciones posibles de ${esc(node(w).name)}</h3><div class="grid">${evoBox(w)}</div>`;
+}
+function tabArbol() {
+  const sel = S.weapons[menuW], cmp = node(sel).type === treeType ? sel : null;
+  const own = S.weapons.map((w, i) => [w, i]).filter(([w]) => node(w).type === treeType);
+  let lines = '', nodes = '';
+  for (let i = 0; i < 14; i++) {
+    const id = treeType + i, n = WEAP[id], x = TPOS[i][0] * 160, y = TPOS[i][1] * 58;
+    for (const ch of n.children) { const c = WEAP[ch], x2 = TPOS[c.i][0] * 160, y2 = TPOS[c.i][1] * 58; const col = cmp && cmp.id === id ? (canEvolve(cmp, ch) ? '#7de38f' : '#7fb3ff') : (S.seen[id] && S.seen[ch] ? '#f0dfae' : '#3d4a4a'); lines += `<path d="M${x + 132} ${y + 25}H${x + 146}V${y2 + 25}H${x2}" stroke="${col}" stroke-width="2" fill="none"/>`; }
+    let cls = 'node'; if (S.seen[id]) cls += ' seen'; if (cmp && cmp.id === id) cls += ' cur'; else if (cmp && node(cmp).children.includes(id)) cls += canEvolve(cmp, id) ? ' ok' : ' next'; if (menuNode === id) cls += ' pick';
+    const rq = i === 0 ? 'Arma inicial' : Object.entries(n.req).map(([k, v]) => (k === 'lvl' ? 'Nv ' : STN[k].slice(0, 3) + ' ') + v).join(' · ');
+    nodes += `<button class="${cls}" style="left:${x}px;top:${y}px" data-a="node:${id}"><img src="${wURL(id)}" alt=""><b>${esc(n.name)}</b>${rq}</button>`;
+  }
+  const n = WEAP[menuNode] && WEAP[menuNode].type === treeType ? WEAP[menuNode] : WEAP[treeType + '0'];
+  let det = `<div class="card detail"><div class="wname"><img class="wico big" src="${wURL(n.id)}" alt="">${esc(n.name)}</div><div class="mut">${WTYPES[n.type].n} · ${TIERN[n.tier]} · nivel máximo ${TMAXL[n.tier]} · atributos hasta ${TCAP[n.tier]}</div>`;
+  if (n.i === 0) det += `<p>${esc(WTYPES[n.type].d)}</p>`;
+  else {
+    det += `<p>Al evolucionar suma ${matDesc(n.gain)} y vuelve a nivel 1 conservando todo lo ganado.</p><p class="mut">Viene de: ${n.parents.map(p => esc(WEAP[p].name)).join(' o ')}</p>`;
+    if (cmp && node(cmp).children.includes(n.id)) { const rows = reqCheck(cmp, n.id); det += `<ul class="req">${rows.map(r => `<li class="${r.ok ? 'y' : 'n'}">${r.ok ? '✓' : '✗'} ${STN[r.k]} ${r.need} (tu ${esc(node(cmp).name)}: ${r.have})</li>`).join('')}</ul>`; if (canEvolve(cmp, n.id)) det += `<button class="btn" data-a="evo:${n.id}">Evolucionar ahora</button>`; }
+    else det += `<ul class="req">${Object.entries(n.req).map(([k, v]) => `<li>${STN[k]} ${v}</li>`).join('')}</ul>${cmp ? `<p class="mut">Tu ${esc(node(cmp).name)} no evoluciona directo a esta arma.</p>` : ''}`;
+  }
+  if (n.children.length) det += `<p class="mut">Evoluciona a: ${n.children.map(c => esc(WEAP[c].name)).join(', ')}</p>`;
+  det += '</div>';
+  return `<h2>Árbol evolutivo</h2><div class="btns" style="margin:0 0 6px">${Object.keys(WTYPES).map(t => `<button class="chip${t === treeType ? ' on' : ''}" data-a="ttype:${t}">${WTYPES[t].n}</button>`).join('')}</div>
+  <div class="mut">${own.length ? 'Comparando con: ' : `Aún no tienes ningún arma de tipo ${WTYPES[treeType].n.toLowerCase()}. Tobin vende una en el pueblo.`}${own.map(([w, i]) => `<button class="chip${i === menuW ? ' on' : ''}" style="margin:2px" data-a="tw:${i}">${esc(node(w).name)} Nv ${w.lvl}</button>`).join('')}</div>
+  <div class="legend"><span class="lg-cur">tu arma</span><span class="lg-ok">lista para evolucionar</span><span class="lg-next">siguiente paso</span><span class="lg-seen">ya forjada</span><span class="lg-lock">por descubrir</span></div>
+  <div class="treewrap"><div class="tree"><svg width="772" height="456">${lines}</svg>${nodes}</div></div>${det}`;
+}
+function tabBolsa() {
+  const ks = Object.keys(S.inv), rel = RELICS.map((r, i) => S.relics[i + 1] ? `<div class="mat"><span><span class="dot" style="background:#ffe14a"></span>${esc(r.n)}<br><span class="mut">${esc(r.d)}</span></span></div>` : '').join('');
+  const relH = `<h3>Objetos clave · ${relicCount()} de 5</h3>${rel ? `<div class="mats">${rel}</div>` : '<p class="mut">Aún no tienes reliquias. Hay una escondida en cada mazmorra.</p>'}`;
+  if (!ks.length) return '<h2>Bolsa</h2><p class="mut">Tu bolsa está vacía.</p>' + relH;
+  return relH + `<h2 style="margin-top:12px">Bolsa</h2><div class="mats">${ks.map(k => { const it = ITEMS[k]; return `<div class="mat"><span><span class="dot" style="background:${it.mat ? matCol(it.mat) : '#ff8a7a'}"></span>${esc(it.n)} ×${S.inv[k]}<br><span class="mut">${it.mat ? 'Material: ' + matDesc(it.mat) : esc(it.d)}</span></span>${it.heal || it.repair ? `<button class="btn" data-a="use:${k}">${it.repair ? 'Reparar arma' : 'Usar'}</button>` : ''}</div>`; }).join('')}</div>`;
+}
+function tabHeroe() {
+  const t = Math.floor(S.time), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60;
+  return `<h2>Nilo · nivel ${S.lvl}</h2><div class="grid"><div class="card"><div class="stat"><span>Vida</span><div class="bar"><i style="width:${S.hp / maxHp() * 100}%;background:#ff7a6a"></i></div><span>${Math.ceil(S.hp)}</span></div><div class="stat"><span>Experiencia</span><div class="bar"><i style="width:${S.xp / xpNeed(S.lvl) * 100}%;background:#6fd6ff"></i></div><span>${S.xp}</span></div>
+  <p>Fuerza ${fuerza()} · Defensa ${defensa().toFixed(1)} · Oro ${S.gold}</p><p class="mut">Siguiente nivel en ${xpNeed(S.lvl) - S.xp} de experiencia. Enemigos vencidos: ${S.kills}. Tiempo de juego: ${h}h ${m}m.</p></div>
+  <div class="card"><div class="wname">El camino del Alba</div><ul class="req">${BOSSES.map((b, i) => `<li class="${S.bosses[b.id] ? 'y' : 'n'}">${S.bosses[b.id] ? '✓' : '·'} ${esc(TOWNS[i].n)} · ${esc(DNAMES[i + 1])} (${DFL[i]} pisos, llegaste al ${Math.min(S.dun[i + 1] || 0, DFL[i])}) · ${esc(b.n)} · Nv ${b.lv} · reliquia ${S.relics[i + 1] ? '✓' : 'piso ' + RELICS[i].fl}</li>`).join('')}<li class="${S.bosses[FINALB.id] ? 'y' : 'n'}">${S.bosses[FINALB.id] ? '✓' : '·'} Santuario del Alba</li></ul><p class="mut">Fragmentos ${fragCount()} de 5 · Reliquias ${relicCount()} de 5</p></div></div>`;
+}
+function tabMapa() { return `<h2>Mapa del valle</h2>${DUN ? '<p class="mut">Estás en una mazmorra. El mapa del valle muestra dónde entraste.</p>' : ''}<canvas id="mapC" width="${MW * 4}" height="${WH * 4}"></canvas><p class="mut">Amarillo: pueblo. Morado: mazmorra por superar. Verde: mazmorra superada. Rojo: sello cerrado. Blanco: tú. Lo que no has explorado sigue oscuro.</p>`; }
+function drawBigMap() {
+  const c = $('mapC'); if (!c) return; const m = c.getContext('2d'); m.imageSmoothingEnabled = false; m.drawImage(mapC, 0, 0, MW * 4, WH * 4); m.drawImage(fogC, 0, 0, MW * 4, WH * 4);
+  m.font = 'bold 22px "Pixelify Sans",sans-serif'; m.textAlign = 'center';
+  for (const z in ZONES) { }
+  m.strokeStyle = '#000'; m.lineWidth = 2; GATES.forEach((g, k) => { if (!S.bosses[BOSSES[k].id]) { m.fillStyle = '#ff4a3a'; m.fillRect(g.x * 4 - 6, g.y * 4 - 6, 12, 12); m.strokeRect(g.x * 4 - 6, g.y * 4 - 6, 12, 12); } });
+  TOWNS.forEach(t => { m.fillStyle = '#ffcf4a'; m.fillRect(t.x * 4 - 7, t.y * 4 - 7, 14, 14); m.strokeRect(t.x * 4 - 7, t.y * 4 - 7, 14, 14); });
+  ENTR.forEach(e => { if (fogC && S.explored[(e.y >> 3) * CHW + (e.x >> 3)] === '1') { m.fillStyle = S.bosses[BOSSES[e.z - 1].id] ? '#7de38f' : '#c084ff'; m.beginPath(); m.arc(e.x * 4, e.y * 4, 7, 0, TAU); m.fill(); m.stroke(); } });
+  const ppx = DUN ? DUN.ret[0] : P.x, ppy = DUN ? DUN.ret[1] : P.y; m.fillStyle = '#fff'; m.fillRect(ppx / 4 - 5, ppy / 4 - 5, 10, 10); m.strokeRect(ppx / 4 - 5, ppy / 4 - 5, 10, 10);
+}
+function tabTienda() {
+  return `<h2>Tienda de Tobin</h2><p class="mut">Tienes ${S.gold} de oro. Comprar un arma nueva te deja explorar otra rama de su árbol. Las gemas raras no se venden: se encuentran en mazmorras y guardianes.</p>
+  <h3>Armas</h3><div class="mats">${SHOPW.map(([id, pr]) => `<div class="mat"><span>${esc(WEAP[id].name)}<br><span class="mut">${WTYPES[WEAP[id].type].n} · ${pr} oro</span></span><button class="btn" data-a="buyw:${id}" ${S.gold < pr || S.weapons.length >= 8 ? 'disabled' : ''}>Comprar</button></div>`).join('')}</div>
+  <h3>Objetos y materiales</h3><div class="mats">${SHOP.map(k => { const it = ITEMS[k]; return `<div class="mat"><span><span class="dot" style="background:${it.mat ? matCol(it.mat) : '#ff8a7a'}"></span>${esc(it.n)} · ${it.price} oro<br><span class="mut">${it.mat ? matDesc(it.mat) : esc(it.d)} · tienes ${S.inv[k] || 0}</span></span><button class="btn" data-a="buy:${k}" ${S.gold < it.price ? 'disabled' : ''}>Comprar</button></div>`; }).join('')}</div>`;
+}
+function tabAjustes() {
+  return `<h2>Ajustes</h2><div class="btns"><button class="btn${AU.music ? '' : ' sec'}" data-a="mus">Música: ${AU.music ? 'sí' : 'no'}</button><button class="btn${AU.sfx ? '' : ' sec'}" data-a="sfxt">Efectos: ${AU.sfx ? 'sí' : 'no'}</button><button class="btn sec" data-a="save">Guardar ahora</button><button class="btn${PERF.eco ? '' : ' sec'}" data-a="eco">Ahorro de batería: ${PERF.eco ? 'sí' : 'no'}</button></div>
+  <p class="mut">El ahorro de batería limita el juego a 30 imágenes por segundo, acerca un poco la cámara y quita contornos, brillos y parte de las partículas. Se nota menos fluido pero gasta menos y va más parejo en celulares.</p>
+  <h3>Controles</h3><p>Pantalla táctil: arrastra en la mitad izquierda para moverte. Atacar (mantén pulsado para atacar seguido, también sirve para hablar y abrir cofres), Rodar para esquivar y Poción para curarte.</p><p>Teclado: WASD o flechas para moverte, Espacio o J para atacar e interactuar, K o Mayús para rodar, Q para poción, Tab o I para el menú, M para la música.</p>
+  <p class="mut">La partida se guarda sola cada minuto, al descansar en la fogata y al vencer a un guardián. Se guarda solo en este navegador. Si sales del juego dentro de una mazmorra, vuelves a su entrada.</p>
+  <h3>Partida</h3><button class="btn sec" style="border-color:#ff7a6a" data-a="${delArm ? 'del2' : 'del'}">${delArm ? 'Toca otra vez para borrar todo' : 'Borrar partida'}</button>`;
+}
+function renderMenu() {
+  $('tabs').innerHTML = tabs().map(([k, n]) => `<button class="${k === mTab ? 'on' : ''}" data-a="tab:${k}">${n}</button>`).join('');
+  const f = { armas: tabArmas, arbol: tabArbol, bolsa: tabBolsa, heroe: tabHeroe, mapa: tabMapa, tienda: tabTienda, ajustes: tabAjustes }[mTab] || tabArmas;
+  const body = $('mBody'), st = body.scrollTop, tw = body.querySelector('.treewrap'), tsl = tw ? tw.scrollLeft : 0, tst = tw ? tw.scrollTop : 0;
+  body.innerHTML = f(); body.scrollTop = st; const tw2 = body.querySelector('.treewrap'); if (tw2) { tw2.scrollLeft = tsl; tw2.scrollTop = tst; }
+  if (mTab === 'mapa') drawBigMap();
+}
+function menuAct(a) {
+  const [k, v] = a.split(':'); sfx('ui');
+  if (k === 'tab') { mTab = v; delArm = false; if (v === 'arbol') { treeType = node(S.weapons[menuW]).type; menuNode = S.weapons[menuW].id; } $('mBody').scrollTop = 0; }
+  else if (k === 'eq') { S.eq = +v; menuW = +v; toast('Equipaste ' + node(W()).name); }
+  else if (k === 'sel') menuW = +v;
+  else if (k === 'tree') { menuW = +v; treeType = node(S.weapons[menuW]).type; menuNode = S.weapons[menuW].id; mTab = 'arbol'; $('mBody').scrollTop = 0; }
+  else if (k === 'mat') applyMat(S.weapons[menuW], v);
+  else if (k === 'evo') { const w = S.weapons[menuW]; if (evolve(w, v)) { menuNode = v; } }
+  else if (k === 'ttype') { treeType = v; const i = S.weapons.findIndex(w => node(w).type === v); if (i >= 0) menuW = i; menuNode = i >= 0 ? S.weapons[i].id : v + '0'; }
+  else if (k === 'tw') { menuW = +v; menuNode = S.weapons[menuW].id; }
+  else if (k === 'node') menuNode = v;
+  else if (k === 'use') useItem(v, S.weapons[menuW]);
+  else if (k === 'fix') useItem('polvo', S.weapons[+v]);
+  else if (k === 'buy') { const it = ITEMS[v]; if (S.gold >= it.price) { S.gold -= it.price; addItem(v); sfx('coin'); toast('Compraste ' + it.n); } }
+  else if (k === 'buyw') { const pr = SHOPW.find(x => x[0] === v)[1]; if (S.gold >= pr && S.weapons.length < 8) { S.gold -= pr; S.weapons.push(newWeapon(v)); S.seen[v] = 1; sfx('chest'); toast('Compraste ' + WEAP[v].name + '. Equípala en Armas'); } }
+  else if (k === 'mus') { AU.music = !AU.music; setAudioPrefs(); }
+  else if (k === 'sfxt') { AU.sfx = !AU.sfx; setAudioPrefs(); }
+  else if (k === 'save') { saveGame(); toast('Partida guardada'); }
+  else if (k === 'eco') { PERF.eco = !PERF.eco; try { localStorage.setItem('ecosAlba_perf', JSON.stringify(PERF)); } catch (e) { } resize(); snapCam(); }
+  else if (k === 'del') delArm = true;
+  else if (k === 'del2') { try { localStorage.removeItem(SKEY); localStorage.removeItem(OLDKEY); } catch (e) { } location.reload(); return; }
+  renderMenu();
+}
+$('mBody').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) menuAct(b.dataset.a); });
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) menuAct(b.dataset.a); });
+$('mClose').onclick = closeMenu;
+$('menuBtn').onclick = () => openMenu();
+
+// ================= guardado =================
+const SKEY = 'ecosAlba_v3', OLDKEY = 'ecosAlba_v1';
+function saveGame() { if (!S) return; if (DUN) { S.x = DUN.ret[0]; S.y = DUN.ret[1]; } else if (!P.dead) { S.x = P.x; S.y = P.y; } try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) { } }
+function readSave() {
+  try {
+    const s = localStorage.getItem(SKEY); if (s) return JSON.parse(s);
+    const o = localStorage.getItem(OLDKEY); if (!o) return null; const d = JSON.parse(o);
+    // partida del mapa anterior: conserva nivel, armas y bolsa; el camino empieza de nuevo
+    return { lvl: d.lvl, xp: d.xp, hp: d.hp, gold: d.gold, weapons: d.weapons, eq: d.eq, inv: d.inv, seen: d.seen, kills: d.kills, time: d.time, dalia: d.dalia, intro: false, migrated: true };
+  } catch (e) { return null; }
+}
+function sanitize(d) {
+  if (!d || typeof d !== 'object' || !Array.isArray(d.weapons)) return null;
+  const s = Object.assign(newSave(), d);
+  s.weapons = s.weapons.filter(w => w && WEAP[w.id]).map(w => ({ id: w.id, lvl: w.lvl | 0 || 1, xp: +w.xp || 0, pm: w.pm | 0, dur: w.dur === undefined ? MAXDUR[WEAP[w.id].tier] : clamp(w.dur | 0, 0, MAXDUR[WEAP[w.id].tier]), s: Object.assign({ atq: 0, f: 0, h: 0, r: 0, v: 0, l: 0 }, w.s) }));
+  if (!s.weapons.length) s.weapons = [newWeapon('espada0')];
+  s.eq = clamp(s.eq | 0, 0, s.weapons.length - 1); for (const k in s.inv) if (!ITEMS[k]) delete s.inv[k];
+  for (const k of ['dun', 'relics', 'bosses', 'chests', 'seen']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
+  s.spawn = clamp(s.spawn | 0, 0, TOWNS.length - 1);
+  const rg = inb(s.x / 16 | 0, s.y / 16 | 0) && s.y < WH * 16 ? cellReg(s.x / 16 | 0, s.y / 16 | 0) : -1, okReg = rg === 0 || (rg > 0 && s.bosses[BOSSES[rg - 1].id]);
+  if (!okReg || !inb(s.x / 16 | 0, s.y / 16 | 0) || s.y >= WH * 16 || solidT(s.x / 16 | 0, s.y / 16 | 0)) { const t = TOWNS[s.spawn]; s.x = t.x * 16 + 8; s.y = (t.y + 2) * 16 + 8; }
+  if (false) { s.x = CX * 16 + 8; s.y = (CY + 2) * 16 + 8; }
+  return s;
+}
+
+// ================= entrada =================
+let touchUI = false;
+function enableTouch() { if (touchUI) return; touchUI = true; if (started) $('touch').classList.remove('hidden'); }
+if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) touchUI = true;
+const KEYMAP = { Space: 'atk', KeyJ: 'atk', KeyE: 'atk', Enter: 'atk', KeyK: 'roll', ShiftLeft: 'roll', ShiftRight: 'roll', KeyL: 'roll', KeyQ: 'pot' };
+addEventListener('keydown', e => {
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
+  auInit();
+  if (dlgOpen) { if (['Space', 'Enter', 'KeyJ', 'KeyE'].includes(e.code) && !e.repeat) advDialog(); return; }
+  if (e.code === 'Escape' || e.code === 'Tab' || e.code === 'KeyI') { if (menuOpen) closeMenu(); else openMenu(); return; }
+  if (e.code === 'KeyM') { AU.music = !AU.music; setAudioPrefs(); toast('Música: ' + (AU.music ? 'sí' : 'no')); return; }
+  if (menuOpen || !started) return;
+  input.keys[e.code] = true; const a = KEYMAP[e.code];
+  if (a === 'atk') { if (!e.repeat) input.atk = true; input.atkHeld = true; } else if (a === 'roll') input.roll = true; else if (a === 'pot' && !e.repeat) input.pot = true;
+});
+addEventListener('keyup', e => { input.keys[e.code] = false; if (KEYMAP[e.code] === 'atk') input.atkHeld = false; });
+addEventListener('blur', () => { input.keys = {}; input.atkHeld = false; input.mx = input.my = 0; });
+// joystick táctil
+let joyId = null, jbx = 0, jby = 0;
+const jz = $('joyZone'), joy = $('joy'), knob = $('knob');
+jz.addEventListener('pointerdown', e => { e.preventDefault(); auInit(); if (joyId !== null) return; joyId = e.pointerId; jbx = e.clientX; jby = e.clientY; joy.style.left = jbx + 'px'; joy.style.top = jby + 'px'; joy.style.opacity = 1; knob.style.transform = ''; try { jz.setPointerCapture(e.pointerId); } catch (er) { } });
+jz.addEventListener('pointermove', e => { if (e.pointerId !== joyId) return; let dx = e.clientX - jbx, dy = e.clientY - jby; const L = Math.hypot(dx, dy), M = 42; if (L > M) { dx = dx / L * M; dy = dy / L * M; } knob.style.transform = `translate(${dx}px,${dy}px)`; input.mx = dx / M; input.my = dy / M; if (Math.hypot(input.mx, input.my) < .18) input.mx = input.my = 0; });
+const joyEnd = e => { if (e.pointerId !== joyId) return; joyId = null; input.mx = input.my = 0; joy.style.opacity = 0; };
+jz.addEventListener('pointerup', joyEnd); jz.addEventListener('pointercancel', joyEnd);
+function tbtn(id, down, up) { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); auInit(); b.classList.add('on'); down(); }); const u = e => { b.classList.remove('on'); if (up) up(); }; b.addEventListener('pointerup', u); b.addEventListener('pointercancel', u); b.addEventListener('pointerleave', u); b.addEventListener('contextmenu', e => e.preventDefault()); }
+tbtn('bA', () => { if (dlgOpen) { advDialog(); return; } input.atk = true; input.atkHeld = true; }, () => { input.atkHeld = false; });
+tbtn('bB', () => { input.roll = true; });
+tbtn('bP', () => { input.pot = true; });
+addEventListener('touchstart', () => enableTouch(), { passive: true });
+document.addEventListener('contextmenu', e => { if (e.target.closest('#touch')) e.preventDefault(); });
+
+// ================= bucle principal =================
+let last = 0;
+function separate() {
+  for (let i = 0; i < enemies.length; i++) for (let j = i + 1; j < enemies.length; j++) {
+    const a = enemies[i], b = enemies[j]; if (a.fly || b.fly) continue; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || .01, m = a.r + b.r - 2;
+    if (d < m) { const p = (m - d) / 2, ux = dx / d, uy = dy / d; moveE(a, -ux * p, -uy * p, 4); moveE(b, ux * p, uy * p, 4); }
+  }
+}
+function zoneCheck() {
+  const z = Z[idx(clamp(P.x / 16 | 0, 0, MW - 1), clamp(P.y / 16 | 0, 0, MH - 1))];
+  if (z !== curZone) { curZone = z; if (z === 6) return; const zd = ZONES[ZK[z]], ti = TOWNMAP[idx(clamp(P.x / 16 | 0, 0, MW - 1), clamp(P.y / 16 | 0, 0, MH - 1))]; if (z === 0 && ti) banner(TOWNS[ti - 1].n, 'Un refugio seguro'); else banner(zd.n, zd.s); if (!boss) setMusic(zd.mus); if (menuOpen) renderMenu(); }
+}
+let expT = 0, fpsAcc = 0, fpsN = 0, fpsHint = false;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  if (document.hidden) { last = ts; return; }
+  if (PERF.eco && ts - last < 30) return;
+  const raw = (ts - last) / 1000 || 0, dt = Math.min(PERF.eco ? .07 : .05, raw); last = ts; T += dt;
+  if (started && !paused && !PERF.eco && !fpsHint && raw > 0 && raw < 1) { fpsAcc += raw; fpsN++; if (fpsN >= 240) { if (fpsAcc / fpsN > .026) { fpsHint = true; toast('Si el juego va lento, activa Ahorro de batería en Menú, Ajustes'); } fpsAcc = 0; fpsN = 0; } }
+  if (started && !paused) {
+    S.time += dt; updPlayer(dt);
+    for (const e of enemies) if (!e.dead) updEnemy(e, dt);
+    enemies = enemies.filter(e => !e.dead);
+    if (boss) updBoss(boss, dt);
+    separate(); updProjs(dt); updDrops(dt); spawnMgr(dt); bossMgr(); zoneCheck(); updNpcs(dt);
+    expT -= dt; if (expT <= 0) { expT = .5; explore(); }
+    saveT += dt; if (saveT > 60) { saveT = 0; saveGame(); }
+  }
+  updParts(dt); shake = Math.max(0, shake - dt);
+  if (started) { const tx = P.x - view.w / 2, ty = P.y - 8 - view.h / 2, k = 1 - Math.exp(-dt * 9); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; clampCam(); }
+  else { cam.x = CX * 16 - view.w / 2 + Math.sin(T * .07) * 160; cam.y = CY * 16 - view.h / 2 + Math.cos(T * .05) * 70; clampCam(); }
+  render(); if (started) hud(dt);
+}
+function resize() {
+  const dpr = Math.min(3, window.devicePixelRatio || 1), w = innerWidth, h = innerHeight;
+  const s = Math.max(1, Math.round(Math.min(w, h) * dpr / (PERF.eco ? 175 : 205)));
+  view.w = Math.ceil(w * dpr / s); view.h = Math.ceil(h * dpr / s); view.s = s;
+  const c = $('c'); c.width = view.w; c.height = view.h; ctx.imageSmoothingEnabled = false;
+  amb = [];
+}
+addEventListener('resize', resize);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { saveGame(); if (AU.ctx && AU.ctx.state === 'running') AU.ctx.suspend().catch(() => { }); } else if (AU.ctx && started) AU.ctx.resume().catch(() => { }); });
+
+// ================= inicio =================
+function beginPlay(save) {
+  auInit();
+  S = save || newSave(); DUN = null; P.x = S.x; P.y = S.y; P.dead = false; P.inv = 1; S.hp = clamp(S.hp, 1, maxHp());
+  applyGates(); applyFog(); explore(); started = true; curZone = -1; enemies = []; projs = []; drops = []; boss = null;
+  $('title').classList.add('hidden'); $('hud').classList.remove('hidden'); if (touchUI) $('touch').classList.remove('hidden');
+  snapCam(); updPause(); zoneCheck();
+  if (!S.intro) {
+    S.intro = true;
+    dialog([
+      ...STORY.intro.map(t => ({ n: 'Anciana Merel', t })),
+      { n: 'Anciana Merel', t: 'Los caminos forman una ruta de cinco pueblos. Cada uno tiene su mazmorra, y el sello hacia el siguiente pueblo solo se rompe al liberar a su guardián.' },
+      { n: 'Anciana Merel', t: 'En cada mazmorra hay también una reliquia de los antiguos forjadores. Las cinco son necesarias para reencender la Llama en el Santuario del Alba.' },
+      ...(S.migrated ? [{ n: 'Anciana Merel', t: 'El valle cambió, pero tú conservas tu nivel, tus armas y tu bolsa. El camino empieza otra vez desde Alba.' }] : []),
+      { n: 'Anciana Merel', t: touchUI ? 'Arrastra en la mitad izquierda de la pantalla para moverte. Toca Atacar para golpear, Rodar para esquivar y Poción para curarte.' : 'Muévete con WASD o las flechas. Espacio ataca y sirve para hablar, K o Mayús rueda y Q usa una poción. Tab abre el menú.' },
+      { n: 'Anciana Merel', t: 'Tu Espada de Rama crecerá contigo. Habla con Dalia, la herrera, para aprender a hacerla evolucionar.' },
+      { n: 'Anciana Merel', t: 'Ten cuidado: los monstruos de ahora no perdonan. Esquiva rodando, cuida tus pociones y repara tu arma antes de que se rompa.' },
+    ]);
+    saveGame();
+  }
+}
+function showEnding() {
+  const el = $('ending'); el.classList.remove('hidden');
+  el.innerHTML = `<div class="panel" style="padding:20px;max-width:520px"><h2 style="font-size:30px">La Llama del Alba vuelve a arder</h2><p>Derrotaste a Umbra y reencendiste la Llama con los cinco fragmentos y las cinco reliquias. Los cinco pueblos están a salvo.</p><p class="mut">Nivel ${S.lvl} · ${S.kills} enemigos vencidos · ${Object.keys(S.seen).length} de 56 armas forjadas</p><p>Aún quedan armas legendarias por forjar en el árbol.</p><button class="btn" id="endOk">Seguir explorando</button></div>`;
+  $('endOk').onclick = () => { el.classList.add('hidden'); saveGame(); };
+}
+function boot(hd) {
+  ctx = $('c').getContext('2d');
+  try { const a = JSON.parse(localStorage.getItem('ecosAlba_audio') || 'null'); if (a) { AU.music = a.m !== false; AU.sfx = a.s !== false; } } catch (e) { }
+  try { const pf = JSON.parse(localStorage.getItem('ecosAlba_perf') || 'null'); if (pf) PERF.eco = !!pf.eco; } catch (e) { }
+  genWorld(); CHESTS.forEach(c => CHESTMAP[idx(c.x, c.y)] = c);
+  genTiles(); genFringes(); genObjSprites(); genExtraSprites(); genLightSprites(); genMap(); initNpcs(); resize();
+  const hot = hd && hd.save ? sanitize(hd.save) : null, ls = sanitize(readSave()), sv = hot || ls;
+  const tc = $('tCont'); if (!sv) tc.classList.add('hidden'); else tc.textContent = 'Continuar (Nv ' + sv.lvl + ')';
+  $('tNew').onclick = () => { if (sv && !$('tNew').dataset.sure) { $('tNew').dataset.sure = 1; $('tNew').textContent = 'Toca otra vez: se borra tu partida'; return; } beginPlay(null); };
+  tc.onclick = () => beginPlay(sv);
+  $('tHelp').innerHTML = touchUI ? '<span>Mejor en horizontal. Arrastra a la izquierda para moverte.</span><span>Atacar, Rodar y Poción a la derecha.</span>' : '<span>WASD o flechas: moverse · Espacio: atacar y hablar</span><span>K: rodar · Q: poción · Tab: menú · M: música</span>';
+  requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot?.(() => S ? { save: JSON.parse(JSON.stringify(Object.assign({}, S, DUN ? { x: DUN.ret[0], y: DUN.ret[1] } : { x: P.x, y: P.y }))) } : {});
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
+
+}
+</script>
+</body>
+</html>

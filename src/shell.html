@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Ecos del Alba</title>
+<meta name="claude:search" content="Ecos del Alba es un RPG de acción de mundo abierto en pixel art con vista cenital, jugable en el navegador con controles táctiles o teclado. El héroe explora un pueblo, praderas, bosques, ruinas, cavernas y cumbres nevadas, derrota jefes, sube de nivel y hace evolucionar sus armas aplicando materiales de fuego, hielo, rayo, viento y luz. Incluye un árbol evolutivo de 56 armas en cuatro tipos, música chiptune de 8 bits y guardado local. Juego de rol estilo action RPG retro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1a14;--ink:#f7f1e3;--pan:#1d2a2f;--pan2:#26373d;--edge:#f0dfae;--acc:#ffcf4a;--ok:#7de38f;--bad:#ff7a6a;--mut:#b9c2b8}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0f1a14;color:var(--ink);font:16px/1.4 'Pixelify Sans',system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100vw;height:100vh;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+.hidden{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+.bar{position:relative;height:12px;background:#101614;border:2px solid #0a0f0d;box-shadow:0 0 0 1px #f0dfae55}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:0;transition:width .15s}
+.bar b{position:absolute;inset:-3px 0 0 0;text-align:center;font-size:11px;font-weight:600;text-shadow:1px 1px 0 #000}
+#hud{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));pointer-events:none;gap:10px}
+#hudL{background:#0c141acc;border:2px solid #f0dfae88;padding:6px 8px;width:min(250px,48vw);display:grid;gap:4px;font-size:13px}
+#hudL .row{display:flex;gap:6px;align-items:center}
+#hudL .row .bar{flex:1}
+#hpF{background:linear-gradient(#ff8a7a,#d8423a)}
+#xpF{background:#6fd6ff}
+#wxpF{background:var(--acc)}
+.xp{height:7px}.wxp{height:7px}
+#hW{display:flex;justify-content:space-between;gap:6px;color:var(--acc);font-weight:600}
+#hWn{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#hudR{display:grid;gap:4px;justify-items:end}
+#hGold{background:#0c141acc;border:2px solid #f0dfae88;padding:2px 8px;font-weight:700;color:var(--acc);font-size:14px}
+#mini{width:96px;height:72px;border:2px solid #f0dfae88;image-rendering:pixelated;background:#000}
+#menuBtn{pointer-events:auto;background:#0c141acc;border:2px solid #f0dfae88;padding:4px 10px;font-weight:700;font-size:14px}
+#bossbar{position:fixed;left:50%;transform:translateX(-50%);top:max(86px,calc(env(safe-area-inset-top) + 78px));width:min(420px,70vw);text-align:center;pointer-events:none;font-weight:700;text-shadow:2px 2px 0 #000;color:#ffd7cf}
+#bossbar .bar{height:12px;margin-top:2px}
+#bossF{background:linear-gradient(#ff5a4a,#a41f2a)}
+#banner{position:fixed;left:50%;top:32%;transform:translate(-50%,-50%);font-size:clamp(22px,5vw,38px);font-weight:700;color:#fff6d8;text-shadow:3px 3px 0 #1c2a1a,0 0 18px #000a;opacity:0;transition:opacity .6s;pointer-events:none;text-align:center;white-space:nowrap}
+#banner small{display:block;font-size:.45em;color:var(--acc);letter-spacing:.02em}
+#toasts{position:fixed;left:50%;transform:translateX(-50%);top:max(120px,calc(env(safe-area-inset-top) + 110px));display:grid;gap:4px;justify-items:center;pointer-events:none;width:90vw}
+.toast{background:#0c141ae6;border:2px solid var(--acc);padding:3px 10px;font-size:14px;font-weight:600;animation:tst 2.6s forwards;text-align:center}
+@keyframes tst{0%{opacity:0;transform:translateY(6px)}10%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+#hint{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0c141ae6;border:2px solid var(--edge);padding:3px 10px;font-size:14px;pointer-events:none}
+/* touch */
+#touch{position:fixed;inset:0;pointer-events:none}
+#joyZone{position:absolute;left:0;top:25%;bottom:0;width:50%;pointer-events:auto}
+#joy{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:3px solid #ffffff55;background:#00000033;pointer-events:none;opacity:0;transition:opacity .15s}
+#knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:#f0dfaecc;border:3px solid #0c141a}
+.tb{position:absolute;pointer-events:auto;border-radius:50%;border:3px solid #0c141a;box-shadow:0 0 0 2px #f0dfae99;font-weight:700;font-size:14px;color:#1c1408;display:grid;place-items:center;text-align:center;line-height:1.05}
+.tb:active,.tb.on{filter:brightness(1.25);transform:scale(.95)}
+#bA{width:82px;height:82px;right:calc(22px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));background:#ffcf4a;font-size:15px}
+#bB{width:58px;height:58px;right:calc(116px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));background:#9fd8ff}
+#bP{width:54px;height:54px;right:calc(40px + env(safe-area-inset-right));bottom:calc(126px + env(safe-area-inset-bottom));background:#ff9e8f;font-size:12px}
+/* panels */
+.panel{background:var(--pan);border:3px solid var(--edge);box-shadow:0 0 0 3px #0c141a,8px 8px 0 #0008}
+#menu{position:fixed;inset:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));display:flex;flex-direction:column;z-index:20}
+.mhead{display:flex;gap:6px;align-items:center;padding:6px;border-bottom:3px solid #0c141a;background:var(--pan2)}
+#tabs{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none}
+#tabs button,.chip{background:#0c141a;border:2px solid #f0dfae66;padding:6px 10px;white-space:nowrap;font-weight:600;min-height:40px}
+#tabs button.on,.chip.on{background:var(--acc);color:#1c1408;border-color:var(--acc)}
+#mClose{background:#3a2420;border:2px solid var(--bad);padding:6px 12px;font-weight:700;min-height:40px}
+#mBody{flex:1;overflow:auto;padding:12px;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+h2{margin:0 0 8px;font-size:22px;color:var(--acc);line-height:1.1}
+h3{margin:12px 0 6px;font-size:17px;color:#fff6d8}
+.mut{color:var(--mut);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:10px}
+.card{background:#14201f;border:2px solid #f0dfae44;padding:10px}
+.card.eq{border-color:var(--acc)}
+.card.sel{box-shadow:0 0 0 2px var(--ok)}
+.wname{font-weight:700;font-size:17px}
+.stat{display:grid;grid-template-columns:5.6em 1fr 3em;gap:6px;align-items:center;font-size:13px;margin:2px 0}
+.stat .bar{height:9px}
+.btn{background:var(--acc);color:#1c1408;border:2px solid #0c141a;padding:6px 12px;font-weight:700;min-height:40px;box-shadow:0 0 0 1px var(--acc)}
+.btn.sec{background:#0c141a;color:var(--ink);border-color:#f0dfae66;box-shadow:none}
+.btn:disabled{opacity:.4;cursor:default}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.mats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:6px}
+.mat{display:flex;justify-content:space-between;align-items:center;gap:6px;background:#0c141a;border:1px solid #f0dfae33;padding:4px 6px;font-size:14px}
+.mat .btn{min-height:34px;padding:3px 8px}
+.dot{display:inline-block;width:10px;height:10px;margin-right:4px;border:1px solid #000}
+/* tree */
+.treewrap{overflow:auto;border:2px solid #0c141a;background:#101a19;padding:10px;touch-action:pan-x pan-y;max-height:58vh}
+.tree{position:relative;width:772px;height:456px}
+.tree svg{position:absolute;inset:0}
+.node{position:absolute;width:132px;height:50px;overflow:hidden;padding-left:32px!important;background:#1c2626;border:2px solid #55606066;padding:3px 5px;font-size:12px;line-height:1.15;cursor:pointer;color:#8f9a96;text-align:left}
+.node img{position:absolute;left:3px;top:9px;width:28px;height:28px;image-rendering:pixelated}
+.wico{width:28px;height:28px;image-rendering:pixelated;vertical-align:middle;margin-right:6px;background:#0c141a;border:1px solid #f0dfae44}
+.wico.big{width:48px;height:48px}
+.node b{display:block;font-size:13px;color:#c5ccc8;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.node.seen{border-color:#f0dfaeaa;color:#d8d0b8}.node.seen b{color:#fff6d8}
+.node.cur{border-color:var(--acc);background:#3a3015;box-shadow:0 0 0 2px var(--acc);color:#fff}
+.node.ok{border-color:var(--ok);background:#163a22;box-shadow:0 0 10px var(--ok);animation:pulse 1s infinite alternate}
+.node.next{border-color:#7fb3ff;background:#18243a}
+.node.pick{outline:3px solid #fff;outline-offset:1px}
+@keyframes pulse{to{box-shadow:0 0 2px var(--ok)}}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;margin:6px 0}
+.legend span::before{content:'';display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:-2px;border:2px solid}
+.lg-cur::before{border-color:var(--acc)!important;background:#3a3015}.lg-ok::before{border-color:var(--ok)!important;background:#163a22}.lg-next::before{border-color:#7fb3ff!important;background:#18243a}.lg-seen::before{border-color:#f0dfaeaa!important}.lg-lock::before{border-color:#556060!important}
+.req{list-style:none;padding:0;margin:4px 0;display:grid;gap:2px;font-size:14px}
+.req .y{color:var(--ok)}.req .n{color:var(--bad)}
+.detail{margin-top:10px}
+#mapC{width:100%;max-width:768px;image-rendering:pixelated;border:2px solid #0c141a;background:#000;display:block}
+/* dialog */
+#dlg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(680px,94vw);padding:12px 14px;z-index:30;cursor:pointer}
+#dlgName{color:var(--acc);font-weight:700;font-size:16px;margin-bottom:2px}
+#dlgText{font-size:17px;min-height:3em}
+#dlgOpts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#dlgMore{position:absolute;right:12px;bottom:6px;color:var(--acc);font-size:13px;animation:pulse 0.8s infinite alternate}
+/* title */
+#title{position:fixed;inset:0;display:grid;place-items:center;z-index:40;background:radial-gradient(ellipse at center,#0c141a55,#0c141acc 75%);padding:16px}
+.tbox{text-align:center;max-width:560px;width:100%}
+#title h1{margin:0;font-size:clamp(40px,10vw,72px);line-height:1;color:#fff6d8;text-shadow:4px 4px 0 #2c4a26,8px 8px 0 #0c141a;letter-spacing:.02em}
+#title .sub{color:var(--acc);font-size:clamp(15px,3.6vw,19px);margin:10px 0 18px;text-shadow:2px 2px 0 #000}
+#title .btn{display:block;width:min(280px,80vw);margin:8px auto;font-size:19px;min-height:52px}
+.help{margin-top:14px;font-size:14px;color:#dfe6d8;text-shadow:1px 1px 0 #000;display:grid;gap:2px}
+#ending{position:fixed;inset:0;z-index:45;display:grid;place-items:center;background:#0c141ae6;padding:16px;text-align:center}
+@media (max-height:430px){#title h1{font-size:44px}#title .sub{margin:6px 0 10px}#title .btn{min-height:44px;margin:5px auto}.help{margin-top:6px;font-size:13px}}
+@media (prefers-reduced-motion:reduce){.node.ok,#dlgMore{animation:none}.toast{animation-duration:3s}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" class="hidden">
+  <div id="hudL">
+    <div class="row"><span id="hLv">Nv 1</span><div class="bar"><i id="hpF"></i><b id="hpT"></b></div></div>
+    <div class="bar xp"><i id="xpF"></i></div>
+    <div id="hW"><span id="hWn">Espada de Rama</span><span id="hWl">Nv 1</span></div>
+    <div class="bar wxp"><i id="wxpF"></i></div>
+  </div>
+  <div id="hudR"><button id="menuBtn">Menú</button><span id="hGold">0 oro</span><canvas id="mini" width="96" height="72"></canvas></div>
+</div>
+<div id="bossbar" class="hidden"><span id="bossN"></span><div class="bar"><i id="bossF"></i></div></div>
+<div id="banner"></div>
+<div id="toasts"></div>
+<div id="hint" class="hidden"></div>
+<div id="touch" class="hidden">
+  <div id="joyZone"></div><div id="joy"><div id="knob"></div></div>
+  <button class="tb" id="bA">Atacar</button>
+  <button class="tb" id="bB">Rodar</button>
+  <button class="tb" id="bP">Poción<br><span id="bPn">3</span></button>
+</div>
+<div id="menu" class="panel hidden">
+  <div class="mhead"><nav id="tabs"></nav><button id="mClose">Cerrar</button></div>
+  <div id="mBody"></div>
+</div>
+<div id="dlg" class="panel hidden"><div id="dlgName"></div><div id="dlgText"></div><div id="dlgOpts"></div><div id="dlgMore">toca para seguir</div></div>
+<div id="title">
+  <div class="tbox">
+    <h1>Ecos del Alba</h1>
+    <div class="sub">Un RPG de mundo abierto: sube de nivel, forja y haz evolucionar tus armas</div>
+    <button class="btn" id="tNew">Nueva partida</button>
+    <button class="btn sec" id="tCont">Continuar</button>
+    <div class="help" id="tHelp"></div>
+  </div>
+</div>
+<div id="ending" class="hidden"></div>
+<script>
+/*GAME*/
+</script>
+</body>
+</html>
