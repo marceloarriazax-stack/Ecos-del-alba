@@ -200,8 +200,17 @@ const TCAP = [40, 70, 110, 160, 255], TMAXL = [10, 15, 20, 25, 30], TGROW = [1, 
 
 const WTYPES = {
   espada: { n: 'Espada', mul: 1, cd: .3, reach: 21, arc: 2.0, kb: 70, d: 'Rápida y equilibrada. Corte en arco frente a ti.' },
-  hacha: { n: 'Hacha', mul: 1.55, cd: .62, reach: 23, arc: 3.6, kb: 150, d: 'Lenta pero brutal. Barrido muy amplio que empuja lejos.' },
-  lanza: { n: 'Lanza', mul: 1.15, cd: .44, reach: 38, arc: .55, kb: 90, d: 'Estocada de largo alcance que atraviesa a varios enemigos.' },
+  estoque: { n: 'Estoque', mul: .9, cd: .22, reach: 30, arc: .4, kb: 50, line: true, d: 'Estocadas muy rápidas en línea recta. Ideal para golpear sin parar.' },
+  mandoble: { n: 'Mandoble', mul: 1.75, cd: .72, reach: 27, arc: 2.8, kb: 170, slow: .45, rad: 22, th: 5, d: 'Espada enorme de dos manos. Lenta, pero barre todo lo que tiene enfrente.' },
+  daga: { n: 'Daga', mul: .68, cd: .17, reach: 16, arc: 1.8, kb: 25, crit: .22, slow: .9, rad: 12, th: 2, d: 'Cuchillo veloz con muchos golpes críticos. Casi no frena tus pasos.' },
+  hacha: { n: 'Hacha', mul: 1.55, cd: .62, reach: 23, arc: 3.6, kb: 150, slow: .45, rad: 18, th: 4, d: 'Lenta pero brutal. Barrido muy amplio que empuja lejos.' },
+  hachadoble: { n: 'Hacha doble', mul: 1.35, cd: .58, reach: 22, arc: 6.28, kb: 110, slow: .5, rad: 19, th: 4, d: 'Giras sobre ti mismo y golpeas a todos los que te rodean.' },
+  lanza: { n: 'Lanza', mul: 1.15, cd: .44, reach: 38, arc: .55, kb: 90, line: true, d: 'Estocada de largo alcance que atraviesa a varios enemigos.' },
+  alabarda: { n: 'Alabarda', mul: 1.35, cd: .56, reach: 34, arc: 1.5, kb: 120, slow: .55, rad: 28, th: 3, d: 'Asta larga con hoja de hacha: barre de lejos frente a ti.' },
+  martillo: { n: 'Martillo', mul: 1.9, cd: .82, reach: 21, arc: 2.4, kb: 200, slow: .4, rad: 18, th: 5, stun: true, d: 'Golpe aplastante que aturde y empuja muy lejos. El más lento de todos.' },
+  guadana: { n: 'Guadaña', mul: 1.2, cd: .5, reach: 28, arc: 4.2, kb: 60, slow: .6, rad: 24, th: 2, leech: .04, d: 'Siega en un arco enorme y cada golpe te devuelve un poco de vida.' },
+  arco: { n: 'Arco', mul: .95, cd: .5, reach: 0, arc: 0, kb: 30, proj: true, arrow: true, ps: 290, pl: .7, d: 'Dispara flechas rápidas y lejanas. Desde las formas maestras atraviesan enemigos.' },
+  ballesta: { n: 'Ballesta', mul: 1.6, cd: .9, reach: 0, arc: 0, kb: 90, proj: true, arrow: true, ps: 360, pl: .65, pierce: true, slow: .5, d: 'Virotes lentos de cargar pero muy fuertes, que atraviesan a varios enemigos.' },
   baculo: { n: 'Báculo', mul: .9, cd: .4, reach: 0, arc: 0, kb: 40, proj: true, d: 'Lanza orbes mágicos a distancia. Ideal para no recibir golpes.' },
 };
 // plantilla de árbol: 14 nodos por tipo de arma
@@ -226,9 +235,18 @@ const WNAMES = {
   espada: ['Espada de Rama', 'Espada de Hierro', 'Hoja Brasa', 'Hoja Escarcha', 'Filo Trueno', 'Filo Céfiro', 'Hoja Volcán', 'Hoja Aurora', 'Hoja Glaciar', 'Hoja Cierzo', 'Espada Tempestad', 'Espada Solar', 'Espada Ventisca', 'Espada del Alba'],
   hacha: ['Hacha de Leñador', 'Hacha de Acero', 'Hacha Ígnea', 'Hacha Gélida', 'Hacha Rugido', 'Hacha Torbellino', 'Hacha Magma', 'Hacha Fénix', 'Hacha Témpano', 'Hacha Avalancha', 'Gran Hacha Tronante', 'Hacha Sol Naciente', 'Hacha Invierno Eterno', 'Hacha de los Titanes'],
   lanza: ['Lanza de Caña', 'Lanza de Bronce', 'Lanza Fogata', 'Lanza Rocío Helado', 'Lanza Relámpago', 'Lanza Vendaval', 'Lanza Llamarada', 'Lanza Amanecer', 'Lanza Cristal', 'Lanza Nevisca', 'Pica de la Tormenta', 'Pica del Mediodía', 'Pica Boreal', 'Lanza Estelar'],
+  daga: ['Daga de Hueso', 'Daga de Acero', 'Daga Ascua', 'Daga Escarcha', 'Daga Chispa', 'Daga Silbo', 'Daga Fogón', 'Daga Lucero', 'Daga Carámbano', 'Daga Ventisca', 'Colmillo de Tormenta', 'Colmillo del Sol', 'Colmillo Boreal', 'Daga del Eclipse'],
+  estoque: ['Estoque de Práctica', 'Estoque Templado', 'Estoque Brasa', 'Estoque Rocío', 'Estoque Centella', 'Estoque Céfiro', 'Estoque Hoguera', 'Estoque Aurora', 'Estoque Cristal', 'Estoque Brisa Helada', 'Florete Tempestad', 'Florete Radiante', 'Florete Boreal', 'Estoque del Duelista'],
+  mandoble: ['Mandoble Oxidado', 'Mandoble de Acero', 'Mandoble Brasero', 'Mandoble Escarcha', 'Mandoble Tronador', 'Mandoble Vendaval', 'Mandoble Volcánico', 'Mandoble Amanecer', 'Mandoble Glaciar', 'Mandoble Cellisca', 'Gran Hoja Tormenta', 'Gran Hoja Solar', 'Gran Hoja Boreal', 'Mandoble del Coloso'],
+  hachadoble: ['Hacha Doble Tosca', 'Hacha Doble de Hierro', 'Bipenne Ígnea', 'Bipenne Gélida', 'Bipenne Trueno', 'Bipenne Remolino', 'Bipenne Magma', 'Bipenne Fénix', 'Bipenne Témpano', 'Bipenne Ventisca', 'Gran Bipenne Tronante', 'Gran Bipenne Solar', 'Gran Bipenne Boreal', 'Bipenne del Ciclón'],
+  alabarda: ['Alabarda de Milicia', 'Alabarda de Acero', 'Alabarda Brasa', 'Alabarda Escarcha', 'Alabarda Relámpago', 'Alabarda Céfiro', 'Alabarda Llamarada', 'Alabarda del Alba', 'Alabarda Cristal', 'Alabarda Nevisca', 'Partesana Tormenta', 'Partesana Solar', 'Partesana Boreal', 'Alabarda del Guardián'],
+  martillo: ['Mazo de Madera', 'Martillo de Hierro', 'Martillo Fragua', 'Martillo Escarcha', 'Martillo Trueno', 'Martillo Huracán', 'Martillo Magma', 'Martillo Lumbre', 'Martillo Glaciar', 'Martillo Alud', 'Gran Mazo Tronante', 'Gran Mazo Solar', 'Gran Mazo Boreal', 'Martillo de la Primera Forja'],
+  guadana: ['Hoz de Campo', 'Guadaña de Acero', 'Guadaña Brasa', 'Guadaña Escarcha', 'Guadaña Centella', 'Guadaña Céfiro', 'Guadaña Ceniza', 'Guadaña Crepúsculo', 'Guadaña Cristal', 'Guadaña Nevisca', 'Segadora de Tormentas', 'Segadora del Ocaso', 'Segadora Boreal', 'Guadaña de la Última Luz'],
+  arco: ['Arco de Rama', 'Arco de Tejo', 'Arco Ascua', 'Arco Escarcha', 'Arco Centella', 'Arco Céfiro', 'Arco Llamarada', 'Arco Aurora', 'Arco Glaciar', 'Arco Ventisca', 'Gran Arco Tempestad', 'Gran Arco Solar', 'Gran Arco Boreal', 'Arco del Horizonte'],
+  ballesta: ['Ballesta de Caza', 'Ballesta de Hierro', 'Ballesta Ígnea', 'Ballesta Gélida', 'Ballesta Trueno', 'Ballesta Ráfaga', 'Ballesta Volcán', 'Ballesta Lumbre', 'Ballesta Témpano', 'Ballesta Cierzo', 'Arbalesta Tormenta', 'Arbalesta Solar', 'Arbalesta Boreal', 'Ballesta del Juicio'],
   baculo: ['Vara de Aprendiz', 'Báculo de Roble', 'Báculo Brasero', 'Báculo Niebla Fría', 'Báculo Centella', 'Báculo Brisa', 'Báculo Infierno', 'Báculo Candela', 'Báculo Escarcha Viva', 'Báculo Remolino', 'Cetro del Rayo Errante', 'Cetro del Sol', 'Cetro Boreal', 'Cetro del Firmamento'],
 };
-const WSTART = { espada: { atq: 6 }, hacha: { atq: 8 }, lanza: { atq: 6 }, baculo: { atq: 4, l: 2 } };
+const WSTART = { espada: { atq: 6 }, hacha: { atq: 8 }, lanza: { atq: 6 }, baculo: { atq: 4, l: 2 }, daga: { atq: 4 }, estoque: { atq: 5 }, mandoble: { atq: 9 }, hachadoble: { atq: 7 }, alabarda: { atq: 7 }, martillo: { atq: 9 }, guadana: { atq: 6, l: 1 }, arco: { atq: 5 }, ballesta: { atq: 7 } };
 const WEAP = {};
 for (const t in WTYPES) {
   TPL.forEach((n, i) => { WEAP[t + i] = { id: t + i, type: t, i, tier: n.t, name: WNAMES[t][i], parents: n.p.map(p => t + p), children: [], req: n.req, gain: n.g }; });
@@ -254,7 +272,9 @@ const ITEMS = {
   prisma: { n: 'Prisma arcoíris', mat: { f: 3, h: 3, r: 3, v: 3, l: 3 }, price: 0 },
 };
 const SHOP = ['pocion', 'elixir', 'polvo', 'afilar', 'ascua', 'escarcha', 'chispa', 'pluma', 'destello', 'colmillo'];
-const SHOPW = [['espada0', 300], ['hacha0', 450], ['lanza0', 520], ['baculo0', 650]];
+// [arma, precio, desde qué pueblo se vende (0 = Alba)]
+const SHOPW = [['espada0', 300, 0], ['daga0', 240, 0], ['hacha0', 450, 0], ['lanza0', 520, 0], ['arco0', 460, 0], ['baculo0', 650, 0], ['estoque0', 400, 1], ['alabarda0', 580, 1], ['mandoble0', 620, 2], ['martillo0', 640, 2], ['hachadoble0', 600, 3], ['ballesta0', 720, 3], ['guadana0', 700, 4]];
+const MAXW = 12;
 function matDesc(m) { return Object.entries(m).map(([k, v]) => '+' + v + ' ' + STN[k]).join(', '); }
 function matCol(m) { const k = Object.keys(m); return k.length > 1 ? '#e8a0ff' : k[0] === 'atq' ? '#c8ccd2' : ELC[k[0]]; }
 
@@ -670,7 +690,7 @@ function nodeCols(n) {
   return [ELC[ks[0]], ks[1] ? ELC[ks[1]] : '#ffffff'];
 }
 const WSC = {}, WURLC = {};
-const WANCH = { espada: [4, 12], hacha: [4, 12], lanza: [5, 11], baculo: [5, 12] };
+const WANCH = { espada: [4, 12], hacha: [4, 12], lanza: [5, 11], baculo: [5, 12], daga: [4, 12], estoque: [4, 12], mandoble: [4, 12], hachadoble: [4, 12], alabarda: [5, 11], martillo: [4, 12], guadana: [5, 11], arco: [5, 11], ballesta: [5, 11] };
 function wSprite(id) {
   if (WSC[id]) return WSC[id];
   const n = WEAP[id], t = n.tier, [mc, ac] = nodeCols(n), c = mk(16, 16), P = painter(c, 900 + n.i);
@@ -692,6 +712,52 @@ function wSprite(id) {
     const tl = 3 + (t >= 2 ? 1 : 0); for (let k = 0; k < tl; k++) { P.p(12 + k, 3 - k, k === tl - 1 ? '#ffffff' : mc); P.p(12 + k, 4 - k, dk); P.p(11 + k, 3 - k, lt); }
     if (t >= 1) { P.p(10, 3, ac); P.p(13, 6, ac); }
     if (t >= 3) { P.p(9, 2, ac); P.p(14, 7, ac); P.p(8, 6, mc); P.p(7, 7, mc); }
+  } else if (n.type === 'daga') {
+    const L = 3 + t;
+    for (let k = 1; k <= L; k++) { const x = 5 + k, y = 10 - k; P.p(x, y, mc); P.p(x - 1, y, lt); if (t >= 2 && k > 1) P.p(x, y + 1, dk); }
+    P.p(5 + L, 10 - L, '#ffffff'); P.p(5, 9, gold); P.p(6, 11, gold); P.p(5, 10, gold);
+    P.p(4, 11, '#5a3a22'); P.p(3, 12, '#5a3a22'); P.p(2, 13, t >= 3 ? ac : '#3a2a1a');
+    if (t >= 3) { P.p(4, 8, ac); P.p(7, 12, ac); }
+  } else if (n.type === 'estoque') {
+    const L = 8 + Math.min(3, t);
+    for (let k = 1; k <= L; k++) { const x = 4 + k, y = 11 - k; if (x > 15 || y < 0) break; P.p(x, y, k > L - 2 ? '#ffffff' : lt); }
+    P.ell(4, 11, 2, 2, gold); P.p(4, 11, mc); P.p(3, 12, '#5a3a22'); P.p(2, 13, '#5a3a22'); P.p(1, 14, t >= 3 ? ac : gold);
+    if (t >= 2) { P.p(6, 10, ac); } if (t >= 4) { P.p(2, 9, ac); P.p(6, 13, ac); }
+  } else if (n.type === 'mandoble') {
+    const L = 8 + Math.min(3, t >> 1);
+    for (let k = 1; k <= L; k++) { const x = 4 + k, y = 11 - k; if (x > 15 || y < 0) break; P.p(x, y, mc); P.p(x - 1, y, lt); P.p(x, y + 1, dk); P.p(x + 1, y + 1, k < L ? mc : dk); }
+    P.p(Math.min(15, 5 + L), Math.max(0, 11 - L), '#ffffff');
+    for (let k = -3; k <= 3; k++) P.p(4 + k, 11 + k, gold);
+    P.p(3, 13, '#5a3a22'); P.p(2, 14, '#5a3a22'); P.p(1, 15, t >= 2 ? ac : gold);
+    if (t >= 3) { P.p(7, 10, ac); P.p(9, 8, ac); }
+  } else if (n.type === 'hachadoble') {
+    for (let k = 0; k < 12; k++) P.p(2 + k * .8, 14 - k, wood);
+    const s = 2 + Math.min(2, t), cx = 10, cy = 5;
+    for (let dy = -s; dy <= s; dy++) { const w = Math.round((s + .5) * Math.sqrt(Math.max(0, 1 - (dy * dy) / ((s + .5) * (s + .5))))); for (let dx = 1; dx <= w; dx++) { if (cx + dx <= 15 && cy + dy >= 0) P.p(cx + dx, cy + dy, dx === w ? lt : mc); if (cx - dx >= 0 && cy + dy >= 0) P.p(cx - dx, cy + dy, dx === w ? lt : dk); } }
+    P.p(cx, cy, gold); if (t >= 3) { P.p(cx, cy - s - 1, ac); P.p(cx, cy + s + 1, ac); }
+  } else if (n.type === 'alabarda') {
+    for (let k = 0; k < 13; k++) P.p(1 + k, 15 - k, k > 10 ? gold : wood);
+    P.p(14, 1, '#ffffff'); P.p(15, 0, mc);
+    const s = 2 + (t >> 1); for (let dy = -s; dy <= s; dy++) for (let dx = 1; dx <= 3 + (t >= 2 ? 1 : 0) - Math.abs(dy) * .6; dx++) P.p(11 + dx, 4 + dy + dx, dx > 2 ? lt : mc);
+    P.p(10, 3, dk); P.p(9, 4, dk); if (t >= 3) { P.p(8, 5, ac); P.p(13, 8, ac); }
+  } else if (n.type === 'martillo') {
+    for (let k = 0; k < 10; k++) P.p(2 + k * .8, 14 - k, wood);
+    const hw = 3 + Math.min(1, t >> 1), cx = 10, cy = 6;
+    for (let u = -hw; u <= hw; u++) for (let v = 0; v <= 2; v++) { const x = cx + u + v, y = cy + u - v; if (x >= 0 && y >= 0 && x < 15 && y < 15) P.rect(x, y, 2, 2, Math.abs(u) === hw ? lt : v === 0 ? dk : mc); }
+    if (t >= 2) { P.p(cx + 1, cy - 1, ac); P.p(cx + 2, cy - 1, ac); } if (t >= 4) { P.p(cx + hw + 2, cy + hw - 2, '#ffffff'); P.p(cx - hw, cy - hw, '#ffffff'); }
+  } else if (n.type === 'guadana') {
+    for (let k = 0; k < 13; k++) P.p(1 + k, 15 - k, wood);
+    const L = 7 + Math.min(2, t >> 1); for (let k = 0; k < L; k++) { const a = k / L * 1.9, x = 13 - Math.sin(a) * 6 - k * .25, y = 1 + (1 - Math.cos(a)) * 3 + k * .2; P.p(x, y, k > L - 2 ? '#ffffff' : mc); P.p(x, y + 1, dk); }
+    if (t >= 2) { P.p(13, 2, ac); P.p(12, 3, gold); } if (t >= 4) { P.p(5, 4, ac); P.p(4, 7, ac); }
+  } else if (n.type === 'arco') {
+    for (let k = -7; k <= 7; k++) { const u = k / 7, q = (1 - u * u) * 3.4, bx = 7 + k * .7 + q, by = 8 + k * .7 - q; P.p(bx, by, Math.abs(k) < 2 ? gold : t >= 2 ? mc : wood); P.p(bx - .6, by + .6, Math.abs(k) < 2 ? gold : t >= 2 ? dk : '#5a3a22'); if (t >= 3 && Math.abs(k) > 4) P.p(bx + 1, by - 1, ac); }
+    for (let k = -6; k <= 6; k++) P.p(6.6 + k * .7, 8.4 + k * .7, '#e8e0c8');
+    if (t >= 1) { P.p(12, 3, lt); } if (t >= 4) { P.p(3, 2, '#ffffff'); P.p(12, 13, '#ffffff'); }
+  } else if (n.type === 'ballesta') {
+    for (let k = 0; k < 10; k++) P.rect(2 + k, 13 - k, 1, 2, k < 4 ? '#5a3a22' : wood);
+    for (let u = -5; u <= 5; u++) { P.p(11 + u, 4 + u, Math.abs(u) < 2 ? gold : mc); if (Math.abs(u) < 4) P.p(12 + u, 3 + u, Math.abs(u) < 2 ? gold : lt); }
+    for (let u = -4; u <= 4; u++) P.p(9 + u * .9, 6 + u * .9 + Math.abs(u) * .3, '#e8e0c8');
+    P.p(13, 1, '#ffffff'); P.p(12, 2, lt); if (t >= 3) { P.p(5, 10, ac); P.p(6, 9, ac); } if (t >= 4) { P.p(16 - 1, 9, '#ffffff'); P.p(6, 0, '#ffffff'); }
   } else {
     for (let k = 0; k < 10; k++) P.p(3 + k * .75, 15 - k, wood);
     const r = 1 + (t >= 2 ? 1 : 0) + (t >= 4 ? 1 : 0); P.ell(11, 4, r, r, mc); P.p(11 - 1, 3, '#ffffff');
@@ -1002,15 +1068,15 @@ function attack() {
   setDir();
   P.cd = wt.cd * (domEl(w) === 'v' ? .88 : 1);
   CO.swId++; P.swing = { t: 0, dur: wt.proj ? .2 : Math.min(.26, wt.cd * .75), ang: P.ang, type: n.type, col };
-  sfx(n.type === 'baculo' ? 'magic' : n.type === 'hacha' ? 'heavy' : 'swing');
+  sfx(n.type === 'baculo' ? 'magic' : wt.mul >= 1.5 ? 'heavy' : 'swing');
   const ca = Math.cos(P.ang), sa = Math.sin(P.ang);
-  if (wt.proj) { projs.push({ x: P.x + ca * 8, y: P.y - 7 + sa * 8, vx: ca * 210, vy: sa * 210, r: 3 + (n.tier >= 3 ? 1 : 0), life: .75, owner: 'p', col, w }); wearW(w); return; }
+  if (wt.proj) { const sp = wt.ps || 210; projs.push({ x: P.x + ca * 8, y: P.y - 7 + sa * 8, vx: ca * sp, vy: sa * sp, r: wt.arrow ? 2 : 3 + (n.tier >= 3 ? 1 : 0), life: wt.pl || .75, owner: 'p', col, w, arrow: !!wt.arrow, pierce: !!wt.pierce || (n.type === 'arco' && n.tier >= 3) }); wearW(w); return; }
   const bx = P.x + ca * 14, by = P.y - 4 + sa * 14;
   for (let yy = (by / 16 | 0) - 1; yy <= (by / 16 | 0) + 1; yy++) for (let xx = (bx / 16 | 0) - 1; xx <= (bx / 16 | 0) + 1; xx++) if (inb(xx, yy) && O[idx(xx, yy)] === 21 && dist(bx, by, xx * 16 + 8, yy * 16 + 10) < 18) breakBarrel(xx, yy);
   for (const e of all) {
     const ex = e.x - P.x, ey = e.y - e.r * .8 - (e.z || 0) - (P.y - 6), d = Math.hypot(ex, ey);
     let hit = false;
-    if (n.type === 'lanza') { const pr = ex * ca + ey * sa, pp = Math.abs(-ex * sa + ey * ca); hit = pr > -4 && pr < wt.reach + e.r && pp < e.r + 5; }
+    if (wt.line) { const pr = ex * ca + ey * sa, pp = Math.abs(-ex * sa + ey * ca); hit = pr > -4 && pr < wt.reach + e.r && pp < e.r + 5; }
     else hit = d < wt.reach + e.r && (Math.abs(angDiff(Math.atan2(ey, ex), P.ang)) < wt.arc / 2 || d < e.r + 7);
     if (hit) hitEnemy(e, w, P.ang);
   }
@@ -1030,9 +1096,9 @@ function hitEnemy(e, w, ang, mult = 1, noFx = false) {
   if (e.hp <= 0) return;
   const wt = WTYPES[node(w).type]; let d = (fuerza() + w.s.atq) * wt.mul;
   for (const k of ELS) { const a = e.aff[k] ?? .5; d += w.s[k] * a * .6 * wt.mul; }
-  d *= (.9 + rnd() * .2) * mult * (w.dur <= 0 ? .3 : 1); const crit = rnd() < .08; if (crit) d *= 1.6; d = Math.max(1, Math.round(d));
+  d *= (.9 + rnd() * .2) * mult * (w.dur <= 0 ? .3 : 1); const crit = rnd() < (wt.crit || .08); if (crit) d *= 1.6; d = Math.max(1, Math.round(d));
   const dom = domEl(w), weak = dom && (e.aff[dom] ?? .5) >= 2;
-  e.hp -= d; e.hurt = .14;
+  e.hp -= d; e.hurt = .14; if (wt.stun) e.slow = Math.max(e.slow, 1); if (wt.leech && !noFx) S.hp = Math.min(maxHp(), S.hp + Math.max(1, Math.round(d * wt.leech)));
   const kb = wt.kb * (dom === 'v' ? 2 : 1) / (e.boss ? 7 : 1); e.kx += Math.cos(ang) * kb; e.ky += Math.sin(ang) * kb;
   num(e.x, e.y - e.r * 2 - 6 - (e.z || 0), String(d) + (crit ? '!' : ''), crit ? '#ffe14a' : weak ? (ELC[dom]) : '#ffffff');
   burst(e.x, e.y - e.r - (e.z || 0), dom ? ELC[dom] : '#ffffff', 6, 50); sfx('hit'); if (crit) shake = Math.max(shake, .1);
@@ -1096,7 +1162,7 @@ function updPlayer(dt) {
   let vx = 0, vy = 0;
   if (P.roll > 0) { P.roll -= dt; vx = P.rvx; vy = P.rvy; if (rnd() < .5) parts.push({ x: P.x, y: P.y, vx: 0, vy: -8, life: .3, max: .3, col: '#e6dcc0', sz: 1, g: 0 }); }
   else {
-    const slow = P.swing && P.swing.type === 'hacha' ? .45 : P.swing ? .7 : 1;
+    const slow = P.swing ? (WTYPES[P.swing.type].slow || .7) : 1;
     vx = mx * 74 * slow; vy = my * 74 * slow;
     if (len > .15 && !P.swing) { P.ang = Math.atan2(my, mx); setDir(); }
   }
@@ -1122,7 +1188,7 @@ function updProjs(dt) {
     if (p.owner === 'x') continue;
     if (p.owner === 'e' && !DUN && safeAt(p.x, p.y)) { p.life = 0; burst(p.x, p.y, '#fff1b8', 5, 30); continue; }
     if (p.owner === 'e') { if (CO.on && CO.role === 'guest') continue; if (!P.dead && P.inv <= 0 && dist(p.x, p.y, P.x, P.y - 6) < p.r + 5) { hurtPlayer(p.dmg, p.x - p.vx, p.y - p.vy); p.life = 0; } else { const q = coopR(); if (q && dist(p.x, p.y, q.x, q.y - 6) < p.r + 5 && coopHurtR(p.dmg, p.x - p.vx, p.y - p.vy)) p.life = 0; } }
-    else { const all = boss ? enemies.concat([boss]) : enemies; for (const e of all) if (e.hp > 0 && dist(p.x, p.y, e.x, e.y - e.r * .8 - (e.z || 0)) < p.r + e.r) { if (p.mi) { if (p.hit && p.hit.includes(e)) continue; minionHit(e, p.dmg, p.el, Math.atan2(p.vy, p.vx), p.kb); if (p.pierce) { (p.hit = p.hit || []).push(e); continue; } p.life = 0; break; } hitEnemy(e, p.w, Math.atan2(p.vy, p.vx)); p.life = 0; break; } if (rnd() < .6) parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: .25, max: .25, col: p.col, sz: 1, g: 0 }); }
+    else { const all = boss ? enemies.concat([boss]) : enemies; for (const e of all) if (e.hp > 0 && dist(p.x, p.y, e.x, e.y - e.r * .8 - (e.z || 0)) < p.r + e.r) { if (p.mi) { if (p.hit && p.hit.includes(e)) continue; minionHit(e, p.dmg, p.el, Math.atan2(p.vy, p.vx), p.kb); if (p.pierce) { (p.hit = p.hit || []).push(e); continue; } p.life = 0; break; } if (p.pierce) { if (p.hit && p.hit.includes(e)) continue; (p.hit = p.hit || []).push(e); hitEnemy(e, p.w, Math.atan2(p.vy, p.vx)); continue; } hitEnemy(e, p.w, Math.atan2(p.vy, p.vx)); p.life = 0; break; } if (rnd() < .6) parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: .25, max: .25, col: p.col, sz: 1, g: 0 }); }
   }
   projs = projs.filter(p => p.life > 0);
 }
@@ -1354,7 +1420,7 @@ function render() {
   while (k < ents.length) { const e = ents[k++]; if (e.x > cx - 90 && e.x < cx + vw + 90 && e.y > cy - 40 && e.y < cy + vh + 140) drawEnt(e); }
   // proyectiles
   if (CO.on && CO.R && CO.R.pr) for (const [x, y, col, r] of CO.R.pr) { ctx.globalAlpha = .35; pell(x, y, r + 2, r + 2, col); ctx.globalAlpha = 1; pell(x, y, r, r, col); LIGHTS.push([x, y, 20]); }
-  for (const p of projs) { ctx.globalAlpha = .35; pell(p.x, p.y, p.r + 2, p.r + 2, p.col); ctx.globalAlpha = 1; pell(p.x, p.y, p.r, p.r, p.col); R(p.x - 1, p.y - 1, 2, 2, '#ffffff'); LIGHTS.push([p.x, p.y, 20]); }
+  for (const p of projs) { if (p.arrow) { const a = Math.atan2(p.vy, p.vx), ca = Math.cos(a), sa = Math.sin(a); for (let k = 0; k < 7; k++) R(p.x - ca * k, p.y - sa * k, 1, 1, k === 0 ? '#ffffff' : k > 4 ? p.col : '#c8b48a'); LIGHTS.push([p.x, p.y, 12]); continue; } ctx.globalAlpha = .35; pell(p.x, p.y, p.r + 2, p.r + 2, p.col); ctx.globalAlpha = 1; pell(p.x, p.y, p.r, p.r, p.col); R(p.x - 1, p.y - 1, 2, 2, '#ffffff'); LIGHTS.push([p.x, p.y, 20]); }
   for (const p of parts) { ctx.globalAlpha = clamp(p.life / p.max * 1.5, 0, 1); R(p.x, p.y, p.sz, p.sz, p.col); }
   ctx.globalAlpha = 1;
   for (const n of nums) { ctx.globalAlpha = clamp(n.life * 2, 0, 1); drawTxt(n.txt, n.x, n.y, n.col); }
@@ -1421,19 +1487,19 @@ function drawPlayer(Q = P) {
 }
 function drawSwing(sw, cx, cy, w = W()) {
   const p = sw.t / sw.dur, e = 1 - Math.pow(1 - p, 2.2), wt = WTYPES[sw.type], sp = wSprite(w.id), [ax, ay] = WANCH[sw.type], tier = node(w).tier;
-  if (sw.type === 'espada' || sw.type === 'hacha') {
-    const rad = (sw.type === 'hacha' ? 18 : 16) + tier, th = (sw.type === 'hacha' ? 4 : 3) + (tier >> 1), a0 = sw.ang - wt.arc / 2, aEnd = a0 + wt.arc * e, aStart = Math.max(a0, aEnd - wt.arc * .8);
+  if (!wt.proj && !wt.line) {
+    const rad = (wt.rad || 16) + tier, th = (wt.th || 3) + (tier >> 1), a0 = sw.ang - wt.arc / 2, aEnd = a0 + wt.arc * e, aStart = Math.max(a0, aEnd - wt.arc * .8);
     ctx.globalAlpha = 1 - p * .5;
     for (let a = aStart; a <= aEnd; a += .06) { const t = (a - aStart) / (aEnd - aStart + .001); for (let r = rad - th; r <= rad; r++) R(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1, 1, t > .8 ? '#ffffff' : t > .4 ? sw.col : shade(sw.col.length === 7 ? sw.col : '#e6edf3', -.3)); }
     ctx.globalAlpha = 1;
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(aEnd + Math.PI / 4); ctx.drawImage(sp, -ax, -ay); ctx.restore();
-  } else if (sw.type === 'lanza') {
+  } else if (wt.line) {
     const ext = 4 + wt.reach * Math.sin(p * Math.PI) * .8;
     ctx.save(); ctx.translate(cx + Math.cos(sw.ang) * ext, cy + Math.sin(sw.ang) * ext); ctx.rotate(sw.ang + Math.PI / 4); ctx.drawImage(sp, -ax, -ay); ctx.restore();
     ctx.globalAlpha = .55; for (let r = 6; r < ext + 10; r += 2) R(cx + Math.cos(sw.ang) * r - Math.sin(sw.ang) * 3, cy + Math.sin(sw.ang) * r + Math.cos(sw.ang) * 3, 1, 1, sw.col); ctx.globalAlpha = 1;
   } else {
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(sw.ang + Math.PI / 4); ctx.drawImage(sp, -ax, -ay); ctx.restore();
-    ctx.globalAlpha = 1 - p; pell(cx + Math.cos(sw.ang) * 12, cy + Math.sin(sw.ang) * 12, 4 + (tier >> 1), 4 + (tier >> 1), sw.col); ctx.globalAlpha = 1;
+    if (!wt.arrow) { ctx.globalAlpha = 1 - p; pell(cx + Math.cos(sw.ang) * 12, cy + Math.sin(sw.ang) * 12, 4 + (tier >> 1), 4 + (tier >> 1), sw.col); ctx.globalAlpha = 1; }
   }
 }
 function hpBar(e, x, y) { if (e.hp >= e.max || e.boss) return; R(x - 7, y, 14, 3, '#1a0f0a'); R(x - 6, y + 1, Math.max(1, Math.round(12 * e.hp / e.max)), 1, '#ff5a4a'); }
@@ -2296,7 +2362,7 @@ function evoBox(w) {
 }
 function tabArmas() {
   const w = S.weapons[menuW], mats = Object.keys(S.inv).filter(k => ITEMS[k].mat);
-  return `<h2>Tus armas</h2><p class="mut">Cada arma sube de nivel al golpear y cada nivel da 1 punto de mejora (PM) para fundir un material. Cada golpe la desgasta: si se rompe pega muy flojo. Puedes llevar hasta 8 armas.</p>
+  return `<h2>Tus armas</h2><p class="mut">Cada arma sube de nivel al golpear y cada nivel da 1 punto de mejora (PM) para fundir un material. Cada golpe la desgasta: si se rompe pega muy flojo. Puedes llevar hasta ${MAXW} armas.</p>
   <div class="grid">${S.weapons.map(wCard).join('')}</div>
   <h3>Fundir materiales en ${esc(node(w).name)} · ${w.pm} PM disponibles</h3>
   ${mats.length ? `<div class="mats">${mats.map(k => `<div class="mat"><span><span class="dot" style="background:${matCol(ITEMS[k].mat)}"></span>${esc(ITEMS[k].n)} ×${S.inv[k]}<br><span class="mut">${matDesc(ITEMS[k].mat)}</span></span><button class="btn" data-a="mat:${k}" ${w.pm < 1 ? 'disabled' : ''}>Fundir</button></div>`).join('')}</div>` : '<p class="mut">No tienes materiales. Los sueltan algunos enemigos, salen de cofres y de mazmorras, y Tobin vende los básicos.</p>'}
@@ -2324,7 +2390,7 @@ function tabArbol() {
   if (n.children.length) det += `<p class="mut">Evoluciona a: ${n.children.map(c => esc(WEAP[c].name)).join(', ')}</p>`;
   det += '</div>';
   return `<h2>Árbol evolutivo</h2><div class="btns" style="margin:0 0 6px">${Object.keys(WTYPES).map(t => `<button class="chip${t === treeType ? ' on' : ''}" data-a="ttype:${t}">${WTYPES[t].n}</button>`).join('')}</div>
-  <div class="mut">${own.length ? 'Comparando con: ' : `Aún no tienes ningún arma de tipo ${WTYPES[treeType].n.toLowerCase()}. Tobin vende una en el pueblo.`}${own.map(([w, i]) => `<button class="chip${i === menuW ? ' on' : ''}" style="margin:2px" data-a="tw:${i}">${esc(node(w).name)} Nv ${w.lvl}</button>`).join('')}</div>
+  <div class="mut">${own.length ? 'Comparando con: ' : `Aún no tienes ningún arma de tipo ${WTYPES[treeType].n.toLowerCase()}. ${shopWhere(treeType)}`}${own.map(([w, i]) => `<button class="chip${i === menuW ? ' on' : ''}" style="margin:2px" data-a="tw:${i}">${esc(node(w).name)} Nv ${w.lvl}</button>`).join('')}</div>
   <div class="legend"><span class="lg-cur">tu arma</span><span class="lg-ok">lista para evolucionar</span><span class="lg-next">siguiente paso</span><span class="lg-seen">ya forjada</span><span class="lg-lock">por descubrir</span></div>
   <div class="treewrap"><div class="tree"><svg width="772" height="456">${lines}</svg>${nodes}</div></div>${det}`;
 }
@@ -2350,9 +2416,11 @@ function drawBigMap() {
   ENTR.forEach(e => { if (fogC && S.explored[(e.y >> 3) * CHW + (e.x >> 3)] === '1') { m.fillStyle = S.bosses[BOSSES[e.z - 1].id] ? '#7de38f' : '#c084ff'; m.beginPath(); m.arc(e.x * 4, e.y * 4, 7, 0, TAU); m.fill(); m.stroke(); } });
   const ppx = DUN ? DUN.ret[0] : P.x, ppy = DUN ? DUN.ret[1] : P.y; m.fillStyle = '#fff'; m.fillRect(ppx / 4 - 5, ppy / 4 - 5, 10, 10); m.strokeRect(ppx / 4 - 5, ppy / 4 - 5, 10, 10);
 }
+function shopWhere(t) { const s = SHOPW.find(x => WEAP[x[0]].type === t); return s ? 'Tobin la vende desde ' + TOWNS[s[2]].n + '.' : ''; }
 function tabTienda() {
   return `<h2>Tienda de Tobin</h2><p class="mut">Tienes ${S.gold} de oro. Comprar un arma nueva te deja explorar otra rama de su árbol. Las gemas raras no se venden: se encuentran en mazmorras y guardianes.</p>
-  <h3>Armas</h3><div class="mats">${SHOPW.map(([id, pr]) => `<div class="mat"><span>${esc(WEAP[id].name)}<br><span class="mut">${WTYPES[WEAP[id].type].n} · ${pr} oro</span></span><button class="btn" data-a="buyw:${id}" ${S.gold < pr || S.weapons.length >= 8 ? 'disabled' : ''}>Comprar</button></div>`).join('')}</div>
+  <h3>Armas</h3><div class="mats">${SHOPW.filter(x => x[2] <= Math.max(0, TOWNMAP[idx(P.x / 16 | 0, P.y / 16 | 0)] - 1)).map(([id, pr]) => `<div class="mat"><span>${esc(WEAP[id].name)}<br><span class="mut">${WTYPES[WEAP[id].type].n} · ${pr} oro</span></span><button class="btn" data-a="buyw:${id}" ${S.gold < pr || S.weapons.length >= MAXW ? 'disabled' : ''}>Comprar</button></div>`).join('')}</div>
+  ${SHOPW.some(x => x[2] > Math.max(0, TOWNMAP[idx(P.x / 16 | 0, P.y / 16 | 0)] - 1)) ? '<p class="mut">En los pueblos que siguen en el camino, Tobin vende más tipos de armas.</p>' : ''}
   <h3>Objetos y materiales</h3><div class="mats">${SHOP.map(k => { const it = ITEMS[k]; return `<div class="mat"><span><span class="dot" style="background:${it.mat ? matCol(it.mat) : '#ff8a7a'}"></span>${esc(it.n)} · ${it.price} oro<br><span class="mut">${it.mat ? matDesc(it.mat) : esc(it.d)} · tienes ${S.inv[k] || 0}</span></span><button class="btn" data-a="buy:${k}" ${S.gold < it.price ? 'disabled' : ''}>Comprar</button></div>`; }).join('')}</div>`;
 }
 function tabAjustes() {
@@ -2384,7 +2452,7 @@ function menuAct(a) {
   else if (k === 'use') useItem(v, S.weapons[menuW]);
   else if (k === 'fix') useItem('polvo', S.weapons[+v]);
   else if (k === 'buy') { const it = ITEMS[v]; if (S.gold >= it.price) { S.gold -= it.price; addItem(v); sfx('coin'); toast('Compraste ' + it.n); } }
-  else if (k === 'buyw') { const pr = SHOPW.find(x => x[0] === v)[1]; if (S.gold >= pr && S.weapons.length < 8) { S.gold -= pr; S.weapons.push(newWeapon(v)); S.seen[v] = 1; sfx('chest'); toast('Compraste ' + WEAP[v].name + '. Equípala en Armas'); } }
+  else if (k === 'buyw') { const pr = SHOPW.find(x => x[0] === v)[1]; if (S.gold >= pr && S.weapons.length < MAXW) { S.gold -= pr; S.weapons.push(newWeapon(v)); S.seen[v] = 1; sfx('chest'); toast('Compraste ' + WEAP[v].name + '. Equípala en Armas'); } }
   else if (k === 'mus') { AU.music = !AU.music; setAudioPrefs(); }
   else if (k === 'sfxt') { AU.sfx = !AU.sfx; setAudioPrefs(); }
   else if (k === 'save') { saveGame(); toast('Partida guardada'); }

@@ -263,15 +263,15 @@ function attack() {
   setDir();
   P.cd = wt.cd * (domEl(w) === 'v' ? .88 : 1);
   CO.swId++; P.swing = { t: 0, dur: wt.proj ? .2 : Math.min(.26, wt.cd * .75), ang: P.ang, type: n.type, col };
-  sfx(n.type === 'baculo' ? 'magic' : n.type === 'hacha' ? 'heavy' : 'swing');
+  sfx(n.type === 'baculo' ? 'magic' : wt.mul >= 1.5 ? 'heavy' : 'swing');
   const ca = Math.cos(P.ang), sa = Math.sin(P.ang);
-  if (wt.proj) { projs.push({ x: P.x + ca * 8, y: P.y - 7 + sa * 8, vx: ca * 210, vy: sa * 210, r: 3 + (n.tier >= 3 ? 1 : 0), life: .75, owner: 'p', col, w }); wearW(w); return; }
+  if (wt.proj) { const sp = wt.ps || 210; projs.push({ x: P.x + ca * 8, y: P.y - 7 + sa * 8, vx: ca * sp, vy: sa * sp, r: wt.arrow ? 2 : 3 + (n.tier >= 3 ? 1 : 0), life: wt.pl || .75, owner: 'p', col, w, arrow: !!wt.arrow, pierce: !!wt.pierce || (n.type === 'arco' && n.tier >= 3) }); wearW(w); return; }
   const bx = P.x + ca * 14, by = P.y - 4 + sa * 14;
   for (let yy = (by / 16 | 0) - 1; yy <= (by / 16 | 0) + 1; yy++) for (let xx = (bx / 16 | 0) - 1; xx <= (bx / 16 | 0) + 1; xx++) if (inb(xx, yy) && O[idx(xx, yy)] === 21 && dist(bx, by, xx * 16 + 8, yy * 16 + 10) < 18) breakBarrel(xx, yy);
   for (const e of all) {
     const ex = e.x - P.x, ey = e.y - e.r * .8 - (e.z || 0) - (P.y - 6), d = Math.hypot(ex, ey);
     let hit = false;
-    if (n.type === 'lanza') { const pr = ex * ca + ey * sa, pp = Math.abs(-ex * sa + ey * ca); hit = pr > -4 && pr < wt.reach + e.r && pp < e.r + 5; }
+    if (wt.line) { const pr = ex * ca + ey * sa, pp = Math.abs(-ex * sa + ey * ca); hit = pr > -4 && pr < wt.reach + e.r && pp < e.r + 5; }
     else hit = d < wt.reach + e.r && (Math.abs(angDiff(Math.atan2(ey, ex), P.ang)) < wt.arc / 2 || d < e.r + 7);
     if (hit) hitEnemy(e, w, P.ang);
   }
@@ -291,9 +291,9 @@ function hitEnemy(e, w, ang, mult = 1, noFx = false) {
   if (e.hp <= 0) return;
   const wt = WTYPES[node(w).type]; let d = (fuerza() + w.s.atq) * wt.mul;
   for (const k of ELS) { const a = e.aff[k] ?? .5; d += w.s[k] * a * .6 * wt.mul; }
-  d *= (.9 + rnd() * .2) * mult * (w.dur <= 0 ? .3 : 1); const crit = rnd() < .08; if (crit) d *= 1.6; d = Math.max(1, Math.round(d));
+  d *= (.9 + rnd() * .2) * mult * (w.dur <= 0 ? .3 : 1); const crit = rnd() < (wt.crit || .08); if (crit) d *= 1.6; d = Math.max(1, Math.round(d));
   const dom = domEl(w), weak = dom && (e.aff[dom] ?? .5) >= 2;
-  e.hp -= d; e.hurt = .14;
+  e.hp -= d; e.hurt = .14; if (wt.stun) e.slow = Math.max(e.slow, 1); if (wt.leech && !noFx) S.hp = Math.min(maxHp(), S.hp + Math.max(1, Math.round(d * wt.leech)));
   const kb = wt.kb * (dom === 'v' ? 2 : 1) / (e.boss ? 7 : 1); e.kx += Math.cos(ang) * kb; e.ky += Math.sin(ang) * kb;
   num(e.x, e.y - e.r * 2 - 6 - (e.z || 0), String(d) + (crit ? '!' : ''), crit ? '#ffe14a' : weak ? (ELC[dom]) : '#ffffff');
   burst(e.x, e.y - e.r - (e.z || 0), dom ? ELC[dom] : '#ffffff', 6, 50); sfx('hit'); if (crit) shake = Math.max(shake, .1);
@@ -357,7 +357,7 @@ function updPlayer(dt) {
   let vx = 0, vy = 0;
   if (P.roll > 0) { P.roll -= dt; vx = P.rvx; vy = P.rvy; if (rnd() < .5) parts.push({ x: P.x, y: P.y, vx: 0, vy: -8, life: .3, max: .3, col: '#e6dcc0', sz: 1, g: 0 }); }
   else {
-    const slow = P.swing && P.swing.type === 'hacha' ? .45 : P.swing ? .7 : 1;
+    const slow = P.swing ? (WTYPES[P.swing.type].slow || .7) : 1;
     vx = mx * 74 * slow; vy = my * 74 * slow;
     if (len > .15 && !P.swing) { P.ang = Math.atan2(my, mx); setDir(); }
   }
@@ -383,7 +383,7 @@ function updProjs(dt) {
     if (p.owner === 'x') continue;
     if (p.owner === 'e' && !DUN && safeAt(p.x, p.y)) { p.life = 0; burst(p.x, p.y, '#fff1b8', 5, 30); continue; }
     if (p.owner === 'e') { if (CO.on && CO.role === 'guest') continue; if (!P.dead && P.inv <= 0 && dist(p.x, p.y, P.x, P.y - 6) < p.r + 5) { hurtPlayer(p.dmg, p.x - p.vx, p.y - p.vy); p.life = 0; } else { const q = coopR(); if (q && dist(p.x, p.y, q.x, q.y - 6) < p.r + 5 && coopHurtR(p.dmg, p.x - p.vx, p.y - p.vy)) p.life = 0; } }
-    else { const all = boss ? enemies.concat([boss]) : enemies; for (const e of all) if (e.hp > 0 && dist(p.x, p.y, e.x, e.y - e.r * .8 - (e.z || 0)) < p.r + e.r) { if (p.mi) { if (p.hit && p.hit.includes(e)) continue; minionHit(e, p.dmg, p.el, Math.atan2(p.vy, p.vx), p.kb); if (p.pierce) { (p.hit = p.hit || []).push(e); continue; } p.life = 0; break; } hitEnemy(e, p.w, Math.atan2(p.vy, p.vx)); p.life = 0; break; } if (rnd() < .6) parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: .25, max: .25, col: p.col, sz: 1, g: 0 }); }
+    else { const all = boss ? enemies.concat([boss]) : enemies; for (const e of all) if (e.hp > 0 && dist(p.x, p.y, e.x, e.y - e.r * .8 - (e.z || 0)) < p.r + e.r) { if (p.mi) { if (p.hit && p.hit.includes(e)) continue; minionHit(e, p.dmg, p.el, Math.atan2(p.vy, p.vx), p.kb); if (p.pierce) { (p.hit = p.hit || []).push(e); continue; } p.life = 0; break; } if (p.pierce) { if (p.hit && p.hit.includes(e)) continue; (p.hit = p.hit || []).push(e); hitEnemy(e, p.w, Math.atan2(p.vy, p.vx)); continue; } hitEnemy(e, p.w, Math.atan2(p.vy, p.vx)); p.life = 0; break; } if (rnd() < .6) parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: .25, max: .25, col: p.col, sz: 1, g: 0 }); }
   }
   projs = projs.filter(p => p.life > 0);
 }

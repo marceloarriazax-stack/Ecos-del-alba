@@ -26,8 +26,17 @@ const TCAP = [40, 70, 110, 160, 255], TMAXL = [10, 15, 20, 25, 30], TGROW = [1, 
 
 const WTYPES = {
   espada: { n: 'Espada', mul: 1, cd: .3, reach: 21, arc: 2.0, kb: 70, d: 'Rápida y equilibrada. Corte en arco frente a ti.' },
-  hacha: { n: 'Hacha', mul: 1.55, cd: .62, reach: 23, arc: 3.6, kb: 150, d: 'Lenta pero brutal. Barrido muy amplio que empuja lejos.' },
-  lanza: { n: 'Lanza', mul: 1.15, cd: .44, reach: 38, arc: .55, kb: 90, d: 'Estocada de largo alcance que atraviesa a varios enemigos.' },
+  estoque: { n: 'Estoque', mul: .9, cd: .22, reach: 30, arc: .4, kb: 50, line: true, d: 'Estocadas muy rápidas en línea recta. Ideal para golpear sin parar.' },
+  mandoble: { n: 'Mandoble', mul: 1.75, cd: .72, reach: 27, arc: 2.8, kb: 170, slow: .45, rad: 22, th: 5, d: 'Espada enorme de dos manos. Lenta, pero barre todo lo que tiene enfrente.' },
+  daga: { n: 'Daga', mul: .68, cd: .17, reach: 16, arc: 1.8, kb: 25, crit: .22, slow: .9, rad: 12, th: 2, d: 'Cuchillo veloz con muchos golpes críticos. Casi no frena tus pasos.' },
+  hacha: { n: 'Hacha', mul: 1.55, cd: .62, reach: 23, arc: 3.6, kb: 150, slow: .45, rad: 18, th: 4, d: 'Lenta pero brutal. Barrido muy amplio que empuja lejos.' },
+  hachadoble: { n: 'Hacha doble', mul: 1.35, cd: .58, reach: 22, arc: 6.28, kb: 110, slow: .5, rad: 19, th: 4, d: 'Giras sobre ti mismo y golpeas a todos los que te rodean.' },
+  lanza: { n: 'Lanza', mul: 1.15, cd: .44, reach: 38, arc: .55, kb: 90, line: true, d: 'Estocada de largo alcance que atraviesa a varios enemigos.' },
+  alabarda: { n: 'Alabarda', mul: 1.35, cd: .56, reach: 34, arc: 1.5, kb: 120, slow: .55, rad: 28, th: 3, d: 'Asta larga con hoja de hacha: barre de lejos frente a ti.' },
+  martillo: { n: 'Martillo', mul: 1.9, cd: .82, reach: 21, arc: 2.4, kb: 200, slow: .4, rad: 18, th: 5, stun: true, d: 'Golpe aplastante que aturde y empuja muy lejos. El más lento de todos.' },
+  guadana: { n: 'Guadaña', mul: 1.2, cd: .5, reach: 28, arc: 4.2, kb: 60, slow: .6, rad: 24, th: 2, leech: .04, d: 'Siega en un arco enorme y cada golpe te devuelve un poco de vida.' },
+  arco: { n: 'Arco', mul: .95, cd: .5, reach: 0, arc: 0, kb: 30, proj: true, arrow: true, ps: 290, pl: .7, d: 'Dispara flechas rápidas y lejanas. Desde las formas maestras atraviesan enemigos.' },
+  ballesta: { n: 'Ballesta', mul: 1.6, cd: .9, reach: 0, arc: 0, kb: 90, proj: true, arrow: true, ps: 360, pl: .65, pierce: true, slow: .5, d: 'Virotes lentos de cargar pero muy fuertes, que atraviesan a varios enemigos.' },
   baculo: { n: 'Báculo', mul: .9, cd: .4, reach: 0, arc: 0, kb: 40, proj: true, d: 'Lanza orbes mágicos a distancia. Ideal para no recibir golpes.' },
 };
 // plantilla de árbol: 14 nodos por tipo de arma
@@ -52,9 +61,18 @@ const WNAMES = {
   espada: ['Espada de Rama', 'Espada de Hierro', 'Hoja Brasa', 'Hoja Escarcha', 'Filo Trueno', 'Filo Céfiro', 'Hoja Volcán', 'Hoja Aurora', 'Hoja Glaciar', 'Hoja Cierzo', 'Espada Tempestad', 'Espada Solar', 'Espada Ventisca', 'Espada del Alba'],
   hacha: ['Hacha de Leñador', 'Hacha de Acero', 'Hacha Ígnea', 'Hacha Gélida', 'Hacha Rugido', 'Hacha Torbellino', 'Hacha Magma', 'Hacha Fénix', 'Hacha Témpano', 'Hacha Avalancha', 'Gran Hacha Tronante', 'Hacha Sol Naciente', 'Hacha Invierno Eterno', 'Hacha de los Titanes'],
   lanza: ['Lanza de Caña', 'Lanza de Bronce', 'Lanza Fogata', 'Lanza Rocío Helado', 'Lanza Relámpago', 'Lanza Vendaval', 'Lanza Llamarada', 'Lanza Amanecer', 'Lanza Cristal', 'Lanza Nevisca', 'Pica de la Tormenta', 'Pica del Mediodía', 'Pica Boreal', 'Lanza Estelar'],
+  daga: ['Daga de Hueso', 'Daga de Acero', 'Daga Ascua', 'Daga Escarcha', 'Daga Chispa', 'Daga Silbo', 'Daga Fogón', 'Daga Lucero', 'Daga Carámbano', 'Daga Ventisca', 'Colmillo de Tormenta', 'Colmillo del Sol', 'Colmillo Boreal', 'Daga del Eclipse'],
+  estoque: ['Estoque de Práctica', 'Estoque Templado', 'Estoque Brasa', 'Estoque Rocío', 'Estoque Centella', 'Estoque Céfiro', 'Estoque Hoguera', 'Estoque Aurora', 'Estoque Cristal', 'Estoque Brisa Helada', 'Florete Tempestad', 'Florete Radiante', 'Florete Boreal', 'Estoque del Duelista'],
+  mandoble: ['Mandoble Oxidado', 'Mandoble de Acero', 'Mandoble Brasero', 'Mandoble Escarcha', 'Mandoble Tronador', 'Mandoble Vendaval', 'Mandoble Volcánico', 'Mandoble Amanecer', 'Mandoble Glaciar', 'Mandoble Cellisca', 'Gran Hoja Tormenta', 'Gran Hoja Solar', 'Gran Hoja Boreal', 'Mandoble del Coloso'],
+  hachadoble: ['Hacha Doble Tosca', 'Hacha Doble de Hierro', 'Bipenne Ígnea', 'Bipenne Gélida', 'Bipenne Trueno', 'Bipenne Remolino', 'Bipenne Magma', 'Bipenne Fénix', 'Bipenne Témpano', 'Bipenne Ventisca', 'Gran Bipenne Tronante', 'Gran Bipenne Solar', 'Gran Bipenne Boreal', 'Bipenne del Ciclón'],
+  alabarda: ['Alabarda de Milicia', 'Alabarda de Acero', 'Alabarda Brasa', 'Alabarda Escarcha', 'Alabarda Relámpago', 'Alabarda Céfiro', 'Alabarda Llamarada', 'Alabarda del Alba', 'Alabarda Cristal', 'Alabarda Nevisca', 'Partesana Tormenta', 'Partesana Solar', 'Partesana Boreal', 'Alabarda del Guardián'],
+  martillo: ['Mazo de Madera', 'Martillo de Hierro', 'Martillo Fragua', 'Martillo Escarcha', 'Martillo Trueno', 'Martillo Huracán', 'Martillo Magma', 'Martillo Lumbre', 'Martillo Glaciar', 'Martillo Alud', 'Gran Mazo Tronante', 'Gran Mazo Solar', 'Gran Mazo Boreal', 'Martillo de la Primera Forja'],
+  guadana: ['Hoz de Campo', 'Guadaña de Acero', 'Guadaña Brasa', 'Guadaña Escarcha', 'Guadaña Centella', 'Guadaña Céfiro', 'Guadaña Ceniza', 'Guadaña Crepúsculo', 'Guadaña Cristal', 'Guadaña Nevisca', 'Segadora de Tormentas', 'Segadora del Ocaso', 'Segadora Boreal', 'Guadaña de la Última Luz'],
+  arco: ['Arco de Rama', 'Arco de Tejo', 'Arco Ascua', 'Arco Escarcha', 'Arco Centella', 'Arco Céfiro', 'Arco Llamarada', 'Arco Aurora', 'Arco Glaciar', 'Arco Ventisca', 'Gran Arco Tempestad', 'Gran Arco Solar', 'Gran Arco Boreal', 'Arco del Horizonte'],
+  ballesta: ['Ballesta de Caza', 'Ballesta de Hierro', 'Ballesta Ígnea', 'Ballesta Gélida', 'Ballesta Trueno', 'Ballesta Ráfaga', 'Ballesta Volcán', 'Ballesta Lumbre', 'Ballesta Témpano', 'Ballesta Cierzo', 'Arbalesta Tormenta', 'Arbalesta Solar', 'Arbalesta Boreal', 'Ballesta del Juicio'],
   baculo: ['Vara de Aprendiz', 'Báculo de Roble', 'Báculo Brasero', 'Báculo Niebla Fría', 'Báculo Centella', 'Báculo Brisa', 'Báculo Infierno', 'Báculo Candela', 'Báculo Escarcha Viva', 'Báculo Remolino', 'Cetro del Rayo Errante', 'Cetro del Sol', 'Cetro Boreal', 'Cetro del Firmamento'],
 };
-const WSTART = { espada: { atq: 6 }, hacha: { atq: 8 }, lanza: { atq: 6 }, baculo: { atq: 4, l: 2 } };
+const WSTART = { espada: { atq: 6 }, hacha: { atq: 8 }, lanza: { atq: 6 }, baculo: { atq: 4, l: 2 }, daga: { atq: 4 }, estoque: { atq: 5 }, mandoble: { atq: 9 }, hachadoble: { atq: 7 }, alabarda: { atq: 7 }, martillo: { atq: 9 }, guadana: { atq: 6, l: 1 }, arco: { atq: 5 }, ballesta: { atq: 7 } };
 const WEAP = {};
 for (const t in WTYPES) {
   TPL.forEach((n, i) => { WEAP[t + i] = { id: t + i, type: t, i, tier: n.t, name: WNAMES[t][i], parents: n.p.map(p => t + p), children: [], req: n.req, gain: n.g }; });
@@ -80,7 +98,9 @@ const ITEMS = {
   prisma: { n: 'Prisma arcoíris', mat: { f: 3, h: 3, r: 3, v: 3, l: 3 }, price: 0 },
 };
 const SHOP = ['pocion', 'elixir', 'polvo', 'afilar', 'ascua', 'escarcha', 'chispa', 'pluma', 'destello', 'colmillo'];
-const SHOPW = [['espada0', 300], ['hacha0', 450], ['lanza0', 520], ['baculo0', 650]];
+// [arma, precio, desde qué pueblo se vende (0 = Alba)]
+const SHOPW = [['espada0', 300, 0], ['daga0', 240, 0], ['hacha0', 450, 0], ['lanza0', 520, 0], ['arco0', 460, 0], ['baculo0', 650, 0], ['estoque0', 400, 1], ['alabarda0', 580, 1], ['mandoble0', 620, 2], ['martillo0', 640, 2], ['hachadoble0', 600, 3], ['ballesta0', 720, 3], ['guadana0', 700, 4]];
+const MAXW = 12;
 function matDesc(m) { return Object.entries(m).map(([k, v]) => '+' + v + ' ' + STN[k]).join(', '); }
 function matCol(m) { const k = Object.keys(m); return k.length > 1 ? '#e8a0ff' : k[0] === 'atq' ? '#c8ccd2' : ELC[k[0]]; }
 

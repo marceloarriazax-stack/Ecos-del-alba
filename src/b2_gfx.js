@@ -8,7 +8,7 @@ function nodeCols(n) {
   return [ELC[ks[0]], ks[1] ? ELC[ks[1]] : '#ffffff'];
 }
 const WSC = {}, WURLC = {};
-const WANCH = { espada: [4, 12], hacha: [4, 12], lanza: [5, 11], baculo: [5, 12] };
+const WANCH = { espada: [4, 12], hacha: [4, 12], lanza: [5, 11], baculo: [5, 12], daga: [4, 12], estoque: [4, 12], mandoble: [4, 12], hachadoble: [4, 12], alabarda: [5, 11], martillo: [4, 12], guadana: [5, 11], arco: [5, 11], ballesta: [5, 11] };
 function wSprite(id) {
   if (WSC[id]) return WSC[id];
   const n = WEAP[id], t = n.tier, [mc, ac] = nodeCols(n), c = mk(16, 16), P = painter(c, 900 + n.i);
@@ -30,6 +30,52 @@ function wSprite(id) {
     const tl = 3 + (t >= 2 ? 1 : 0); for (let k = 0; k < tl; k++) { P.p(12 + k, 3 - k, k === tl - 1 ? '#ffffff' : mc); P.p(12 + k, 4 - k, dk); P.p(11 + k, 3 - k, lt); }
     if (t >= 1) { P.p(10, 3, ac); P.p(13, 6, ac); }
     if (t >= 3) { P.p(9, 2, ac); P.p(14, 7, ac); P.p(8, 6, mc); P.p(7, 7, mc); }
+  } else if (n.type === 'daga') {
+    const L = 3 + t;
+    for (let k = 1; k <= L; k++) { const x = 5 + k, y = 10 - k; P.p(x, y, mc); P.p(x - 1, y, lt); if (t >= 2 && k > 1) P.p(x, y + 1, dk); }
+    P.p(5 + L, 10 - L, '#ffffff'); P.p(5, 9, gold); P.p(6, 11, gold); P.p(5, 10, gold);
+    P.p(4, 11, '#5a3a22'); P.p(3, 12, '#5a3a22'); P.p(2, 13, t >= 3 ? ac : '#3a2a1a');
+    if (t >= 3) { P.p(4, 8, ac); P.p(7, 12, ac); }
+  } else if (n.type === 'estoque') {
+    const L = 8 + Math.min(3, t);
+    for (let k = 1; k <= L; k++) { const x = 4 + k, y = 11 - k; if (x > 15 || y < 0) break; P.p(x, y, k > L - 2 ? '#ffffff' : lt); }
+    P.ell(4, 11, 2, 2, gold); P.p(4, 11, mc); P.p(3, 12, '#5a3a22'); P.p(2, 13, '#5a3a22'); P.p(1, 14, t >= 3 ? ac : gold);
+    if (t >= 2) { P.p(6, 10, ac); } if (t >= 4) { P.p(2, 9, ac); P.p(6, 13, ac); }
+  } else if (n.type === 'mandoble') {
+    const L = 8 + Math.min(3, t >> 1);
+    for (let k = 1; k <= L; k++) { const x = 4 + k, y = 11 - k; if (x > 15 || y < 0) break; P.p(x, y, mc); P.p(x - 1, y, lt); P.p(x, y + 1, dk); P.p(x + 1, y + 1, k < L ? mc : dk); }
+    P.p(Math.min(15, 5 + L), Math.max(0, 11 - L), '#ffffff');
+    for (let k = -3; k <= 3; k++) P.p(4 + k, 11 + k, gold);
+    P.p(3, 13, '#5a3a22'); P.p(2, 14, '#5a3a22'); P.p(1, 15, t >= 2 ? ac : gold);
+    if (t >= 3) { P.p(7, 10, ac); P.p(9, 8, ac); }
+  } else if (n.type === 'hachadoble') {
+    for (let k = 0; k < 12; k++) P.p(2 + k * .8, 14 - k, wood);
+    const s = 2 + Math.min(2, t), cx = 10, cy = 5;
+    for (let dy = -s; dy <= s; dy++) { const w = Math.round((s + .5) * Math.sqrt(Math.max(0, 1 - (dy * dy) / ((s + .5) * (s + .5))))); for (let dx = 1; dx <= w; dx++) { if (cx + dx <= 15 && cy + dy >= 0) P.p(cx + dx, cy + dy, dx === w ? lt : mc); if (cx - dx >= 0 && cy + dy >= 0) P.p(cx - dx, cy + dy, dx === w ? lt : dk); } }
+    P.p(cx, cy, gold); if (t >= 3) { P.p(cx, cy - s - 1, ac); P.p(cx, cy + s + 1, ac); }
+  } else if (n.type === 'alabarda') {
+    for (let k = 0; k < 13; k++) P.p(1 + k, 15 - k, k > 10 ? gold : wood);
+    P.p(14, 1, '#ffffff'); P.p(15, 0, mc);
+    const s = 2 + (t >> 1); for (let dy = -s; dy <= s; dy++) for (let dx = 1; dx <= 3 + (t >= 2 ? 1 : 0) - Math.abs(dy) * .6; dx++) P.p(11 + dx, 4 + dy + dx, dx > 2 ? lt : mc);
+    P.p(10, 3, dk); P.p(9, 4, dk); if (t >= 3) { P.p(8, 5, ac); P.p(13, 8, ac); }
+  } else if (n.type === 'martillo') {
+    for (let k = 0; k < 10; k++) P.p(2 + k * .8, 14 - k, wood);
+    const hw = 3 + Math.min(1, t >> 1), cx = 10, cy = 6;
+    for (let u = -hw; u <= hw; u++) for (let v = 0; v <= 2; v++) { const x = cx + u + v, y = cy + u - v; if (x >= 0 && y >= 0 && x < 15 && y < 15) P.rect(x, y, 2, 2, Math.abs(u) === hw ? lt : v === 0 ? dk : mc); }
+    if (t >= 2) { P.p(cx + 1, cy - 1, ac); P.p(cx + 2, cy - 1, ac); } if (t >= 4) { P.p(cx + hw + 2, cy + hw - 2, '#ffffff'); P.p(cx - hw, cy - hw, '#ffffff'); }
+  } else if (n.type === 'guadana') {
+    for (let k = 0; k < 13; k++) P.p(1 + k, 15 - k, wood);
+    const L = 7 + Math.min(2, t >> 1); for (let k = 0; k < L; k++) { const a = k / L * 1.9, x = 13 - Math.sin(a) * 6 - k * .25, y = 1 + (1 - Math.cos(a)) * 3 + k * .2; P.p(x, y, k > L - 2 ? '#ffffff' : mc); P.p(x, y + 1, dk); }
+    if (t >= 2) { P.p(13, 2, ac); P.p(12, 3, gold); } if (t >= 4) { P.p(5, 4, ac); P.p(4, 7, ac); }
+  } else if (n.type === 'arco') {
+    for (let k = -7; k <= 7; k++) { const u = k / 7, q = (1 - u * u) * 3.4, bx = 7 + k * .7 + q, by = 8 + k * .7 - q; P.p(bx, by, Math.abs(k) < 2 ? gold : t >= 2 ? mc : wood); P.p(bx - .6, by + .6, Math.abs(k) < 2 ? gold : t >= 2 ? dk : '#5a3a22'); if (t >= 3 && Math.abs(k) > 4) P.p(bx + 1, by - 1, ac); }
+    for (let k = -6; k <= 6; k++) P.p(6.6 + k * .7, 8.4 + k * .7, '#e8e0c8');
+    if (t >= 1) { P.p(12, 3, lt); } if (t >= 4) { P.p(3, 2, '#ffffff'); P.p(12, 13, '#ffffff'); }
+  } else if (n.type === 'ballesta') {
+    for (let k = 0; k < 10; k++) P.rect(2 + k, 13 - k, 1, 2, k < 4 ? '#5a3a22' : wood);
+    for (let u = -5; u <= 5; u++) { P.p(11 + u, 4 + u, Math.abs(u) < 2 ? gold : mc); if (Math.abs(u) < 4) P.p(12 + u, 3 + u, Math.abs(u) < 2 ? gold : lt); }
+    for (let u = -4; u <= 4; u++) P.p(9 + u * .9, 6 + u * .9 + Math.abs(u) * .3, '#e8e0c8');
+    P.p(13, 1, '#ffffff'); P.p(12, 2, lt); if (t >= 3) { P.p(5, 10, ac); P.p(6, 9, ac); } if (t >= 4) { P.p(16 - 1, 9, '#ffffff'); P.p(6, 0, '#ffffff'); }
   } else {
     for (let k = 0; k < 10; k++) P.p(3 + k * .75, 15 - k, wood);
     const r = 1 + (t >= 2 ? 1 : 0) + (t >= 4 ? 1 : 0); P.ell(11, 4, r, r, mc); P.p(11 - 1, 3, '#ffffff');

@@ -74,7 +74,7 @@ function render() {
   while (k < ents.length) { const e = ents[k++]; if (e.x > cx - 90 && e.x < cx + vw + 90 && e.y > cy - 40 && e.y < cy + vh + 140) drawEnt(e); }
   // proyectiles
   if (CO.on && CO.R && CO.R.pr) for (const [x, y, col, r] of CO.R.pr) { ctx.globalAlpha = .35; pell(x, y, r + 2, r + 2, col); ctx.globalAlpha = 1; pell(x, y, r, r, col); LIGHTS.push([x, y, 20]); }
-  for (const p of projs) { ctx.globalAlpha = .35; pell(p.x, p.y, p.r + 2, p.r + 2, p.col); ctx.globalAlpha = 1; pell(p.x, p.y, p.r, p.r, p.col); R(p.x - 1, p.y - 1, 2, 2, '#ffffff'); LIGHTS.push([p.x, p.y, 20]); }
+  for (const p of projs) { if (p.arrow) { const a = Math.atan2(p.vy, p.vx), ca = Math.cos(a), sa = Math.sin(a); for (let k = 0; k < 7; k++) R(p.x - ca * k, p.y - sa * k, 1, 1, k === 0 ? '#ffffff' : k > 4 ? p.col : '#c8b48a'); LIGHTS.push([p.x, p.y, 12]); continue; } ctx.globalAlpha = .35; pell(p.x, p.y, p.r + 2, p.r + 2, p.col); ctx.globalAlpha = 1; pell(p.x, p.y, p.r, p.r, p.col); R(p.x - 1, p.y - 1, 2, 2, '#ffffff'); LIGHTS.push([p.x, p.y, 20]); }
   for (const p of parts) { ctx.globalAlpha = clamp(p.life / p.max * 1.5, 0, 1); R(p.x, p.y, p.sz, p.sz, p.col); }
   ctx.globalAlpha = 1;
   for (const n of nums) { ctx.globalAlpha = clamp(n.life * 2, 0, 1); drawTxt(n.txt, n.x, n.y, n.col); }
@@ -141,19 +141,19 @@ function drawPlayer(Q = P) {
 }
 function drawSwing(sw, cx, cy, w = W()) {
   const p = sw.t / sw.dur, e = 1 - Math.pow(1 - p, 2.2), wt = WTYPES[sw.type], sp = wSprite(w.id), [ax, ay] = WANCH[sw.type], tier = node(w).tier;
-  if (sw.type === 'espada' || sw.type === 'hacha') {
-    const rad = (sw.type === 'hacha' ? 18 : 16) + tier, th = (sw.type === 'hacha' ? 4 : 3) + (tier >> 1), a0 = sw.ang - wt.arc / 2, aEnd = a0 + wt.arc * e, aStart = Math.max(a0, aEnd - wt.arc * .8);
+  if (!wt.proj && !wt.line) {
+    const rad = (wt.rad || 16) + tier, th = (wt.th || 3) + (tier >> 1), a0 = sw.ang - wt.arc / 2, aEnd = a0 + wt.arc * e, aStart = Math.max(a0, aEnd - wt.arc * .8);
     ctx.globalAlpha = 1 - p * .5;
     for (let a = aStart; a <= aEnd; a += .06) { const t = (a - aStart) / (aEnd - aStart + .001); for (let r = rad - th; r <= rad; r++) R(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1, 1, t > .8 ? '#ffffff' : t > .4 ? sw.col : shade(sw.col.length === 7 ? sw.col : '#e6edf3', -.3)); }
     ctx.globalAlpha = 1;
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(aEnd + Math.PI / 4); ctx.drawImage(sp, -ax, -ay); ctx.restore();
-  } else if (sw.type === 'lanza') {
+  } else if (wt.line) {
     const ext = 4 + wt.reach * Math.sin(p * Math.PI) * .8;
     ctx.save(); ctx.translate(cx + Math.cos(sw.ang) * ext, cy + Math.sin(sw.ang) * ext); ctx.rotate(sw.ang + Math.PI / 4); ctx.drawImage(sp, -ax, -ay); ctx.restore();
     ctx.globalAlpha = .55; for (let r = 6; r < ext + 10; r += 2) R(cx + Math.cos(sw.ang) * r - Math.sin(sw.ang) * 3, cy + Math.sin(sw.ang) * r + Math.cos(sw.ang) * 3, 1, 1, sw.col); ctx.globalAlpha = 1;
   } else {
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(sw.ang + Math.PI / 4); ctx.drawImage(sp, -ax, -ay); ctx.restore();
-    ctx.globalAlpha = 1 - p; pell(cx + Math.cos(sw.ang) * 12, cy + Math.sin(sw.ang) * 12, 4 + (tier >> 1), 4 + (tier >> 1), sw.col); ctx.globalAlpha = 1;
+    if (!wt.arrow) { ctx.globalAlpha = 1 - p; pell(cx + Math.cos(sw.ang) * 12, cy + Math.sin(sw.ang) * 12, 4 + (tier >> 1), 4 + (tier >> 1), sw.col); ctx.globalAlpha = 1; }
   }
 }
 function hpBar(e, x, y) { if (e.hp >= e.max || e.boss) return; R(x - 7, y, 14, 3, '#1a0f0a'); R(x - 6, y + 1, Math.max(1, Math.round(12 * e.hp / e.max)), 1, '#ff5a4a'); }
