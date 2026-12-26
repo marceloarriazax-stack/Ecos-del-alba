@@ -202,6 +202,7 @@ function tabAjustes() {
   <p class="mut">El ahorro de batería limita el juego a 30 imágenes por segundo, acerca un poco la cámara y quita contornos, brillos y parte de las partículas. Se nota menos fluido pero gasta menos y va más parejo en celulares.</p>
   <h3>Controles</h3><p>Pantalla táctil: arrastra en la mitad izquierda para moverte. Atacar (mantén pulsado para atacar seguido, también sirve para hablar y abrir cofres), Rodar para esquivar y Poción para curarte.</p><p>Teclado: WASD o flechas para moverte, Espacio o J para atacar e interactuar, K o Mayús para rodar, Q para poción, Tab o I para el menú, M para la música.</p>
   <p class="mut">La partida se guarda sola cada minuto, al descansar en la fogata y al vencer a un guardián. Se guarda solo en este navegador. Si sales del juego dentro de una mazmorra, vuelves a su entrada.</p>
+  ${!APP_OK ? '' : '<h3>App</h3>'}${!APP_OK ? '' : isApp() ? '<p class="mut">Estás jugando en la app instalada. Funciona sin internet, salvo el cooperativo.</p>' : `<p class="mut">Instala el juego para abrirlo desde un ícono, en pantalla completa y sin internet. Tu partida se mantiene.</p><div class="btns"><button class="btn${installEvt ? '' : ' sec'}" data-a="install">Instalar como app</button></div>`}
   <h3>Partida</h3><button class="btn sec" style="border-color:#ff7a6a" data-a="${delArm ? 'del2' : 'del'}">${delArm ? 'Toca otra vez para borrar todo' : 'Borrar partida'}</button>`;
 }
 function renderMenu() {
@@ -231,6 +232,7 @@ function menuAct(a) {
   else if (k === 'save') { saveGame(); toast('Partida guardada'); }
   else if (k === 'eco') { PERF.eco = !PERF.eco; try { localStorage.setItem('ecosAlba_perf', JSON.stringify(PERF)); } catch (e) { } resize(); snapCam(); }
   else if (k === 'coop') coopAct(v);
+  else if (k === 'install') doInstall();
   else if (k[0] === 'm' && ['msel', 'mlead', 'mfeed', 'mnode', 'mevo'].includes(k)) espAct(k, v);
   else if (k === 'del') delArm = true;
   else if (k === 'del2') { try { localStorage.removeItem(SKEY); localStorage.removeItem(OLDKEY); } catch (e) { } location.reload(); return; }
@@ -389,6 +391,7 @@ function boot(hd) {
   const tc = $('tCont'); if (!sv) tc.classList.add('hidden'); else tc.textContent = 'Continuar (Nv ' + sv.lvl + ')';
   $('tNew').onclick = () => { if (sv && !$('tNew').dataset.sure) { $('tNew').dataset.sure = 1; $('tNew').textContent = 'Toca otra vez: se borra tu partida'; return; } beginPlay(null); };
   tc.onclick = () => beginPlay(sv);
+  $('tInstall').onclick = () => doInstall(); updInstallBtn();
   $('tHelp').innerHTML = touchUI ? '<span>Mejor en horizontal. Arrastra a la izquierda para moverte.</span><span>Atacar, Rodar y Poción a la derecha.</span>' : '<span>WASD o flechas: moverse · Espacio: atacar y hablar</span><span>K: rodar · Q: poción · Tab: menú · M: música</span>';
   requestAnimationFrame(frame);
 }
