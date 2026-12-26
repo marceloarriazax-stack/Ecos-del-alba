@@ -201,7 +201,8 @@ function tabTienda() {
   <h3>Objetos y materiales</h3><div class="mats">${SHOP.map(k => { const it = ITEMS[k]; return `<div class="mat"><span><span class="dot" style="background:${it.mat ? matCol(it.mat) : '#ff8a7a'}"></span>${esc(it.n)} · ${it.price} oro<br><span class="mut">${it.mat ? matDesc(it.mat) : esc(it.d)} · tienes ${S.inv[k] || 0}</span></span><button class="btn" data-a="buy:${k}" ${S.gold < it.price ? 'disabled' : ''}>Comprar</button></div>`; }).join('')}</div>`;
 }
 function tabAjustes() {
-  return `<h2>Ajustes</h2><div class="btns"><button class="btn${AU.music ? '' : ' sec'}" data-a="mus">Música: ${AU.music ? 'sí' : 'no'}</button><button class="btn${AU.sfx ? '' : ' sec'}" data-a="sfxt">Efectos: ${AU.sfx ? 'sí' : 'no'}</button><button class="btn sec" data-a="save">Guardar ahora</button><button class="btn${PERF.eco ? '' : ' sec'}" data-a="eco">Ahorro de batería: ${PERF.eco ? 'sí' : 'no'}</button></div>
+  return `<h2>Ajustes</h2><div class="btns"><button class="btn${AU.music ? '' : ' sec'}" data-a="mus">Música: ${AU.music ? 'sí' : 'no'}</button><button class="btn${AU.sfx ? '' : ' sec'}" data-a="sfxt">Efectos: ${AU.sfx ? 'sí' : 'no'}</button><button class="btn sec" data-a="save">Guardar ahora</button><button class="btn sec" data-a="fire">Volver a la hoguera</button><button class="btn${PERF.eco ? '' : ' sec'}" data-a="eco">Ahorro de batería: ${PERF.eco ? 'sí' : 'no'}</button></div>
+  <p class="mut">Volver a la hoguera te lleva junto al fuego del último pueblo donde descansaste, sin perder nada. Úsalo si quedas atrapado.</p>
   <p class="mut">El ahorro de batería limita el juego a 30 imágenes por segundo, acerca un poco la cámara y quita contornos, brillos y parte de las partículas. Se nota menos fluido pero gasta menos y va más parejo en celulares.</p>
   <h3>Controles</h3><p>Pantalla táctil: arrastra en la mitad izquierda para moverte. Atacar (mantén pulsado para atacar seguido, también sirve para hablar y abrir cofres), Rodar para esquivar y Poción para curarte.</p><p>Teclado: WASD o flechas para moverte, Espacio o J para atacar e interactuar, K o Mayús para rodar, Q para poción, Tab o I para el menú, M para la música.</p>
   <p class="mut">La partida se guarda sola cada minuto, al descansar en la fogata y al vencer a un guardián. Se guarda solo en este navegador. Si sales del juego dentro de una mazmorra, vuelves a su entrada.</p>
@@ -236,6 +237,7 @@ function menuAct(a) {
   else if (k === 'eco') { PERF.eco = !PERF.eco; try { localStorage.setItem('ecosAlba_perf', JSON.stringify(PERF)); } catch (e) { } resize(); snapCam(); }
   else if (k === 'coop') coopAct(v);
   else if (k === 'install') doInstall();
+  else if (k === 'fire') { closeMenu(); goToFire(); return; }
   else if (SYSACTS.includes(k)) sysAct(k, v);
   else if (k[0] === 'm' && ['msel', 'mlead', 'mfeed', 'mnode', 'mevo'].includes(k)) espAct(k, v);
   else if (k === 'del') delArm = true;

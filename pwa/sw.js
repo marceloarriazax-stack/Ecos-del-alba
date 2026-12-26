@@ -11,7 +11,7 @@ self.addEventListener('fetch', e => {
   if (same) {
     // primero la red (para recibir versiones nuevas), y si no hay internet o tarda, la copia guardada
     const key = req.mode === 'navigate' ? './index.html' : req;
-    e.respondWith(timeout(fetch(req, { cache: 'no-cache' }), 4000).then(r => { if (r && r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(key, cp)); } return r; })
+    e.respondWith(timeout(fetch(req, { cache: 'no-cache' }), req.mode === 'navigate' ? 9000 : 6000).then(r => { if (r && r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(key, cp)); } return r; })
       .catch(() => caches.match(key, { ignoreSearch: true }).then(r => r || caches.match('./index.html'))));
     return;
   }

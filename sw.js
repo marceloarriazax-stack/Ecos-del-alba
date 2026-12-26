@@ -1,6 +1,6 @@
 // Ecos del Alba: guarda el juego para jugar sin internet.
 // Las partidas viven en el almacenamiento del navegador (no en esta caché), así que actualizar o borrar la caché no las toca.
-const CACHE = 'ecos-alba-b756438878';
+const CACHE = 'ecos-alba-100d78ccb0';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-192.png', './icons/maskable-512.png', './icons/apple-180.png', './icons/favicon-64.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('ecos-alba-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -11,7 +11,7 @@ self.addEventListener('fetch', e => {
   if (same) {
     // primero la red (para recibir versiones nuevas), y si no hay internet o tarda, la copia guardada
     const key = req.mode === 'navigate' ? './index.html' : req;
-    e.respondWith(timeout(fetch(req, { cache: 'no-cache' }), 4000).then(r => { if (r && r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(key, cp)); } return r; })
+    e.respondWith(timeout(fetch(req, { cache: 'no-cache' }), req.mode === 'navigate' ? 9000 : 6000).then(r => { if (r && r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(key, cp)); } return r; })
       .catch(() => caches.match(key, { ignoreSearch: true }).then(r => r || caches.match('./index.html'))));
     return;
   }

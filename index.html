@@ -2290,6 +2290,15 @@ function unstick(Q = P) {
   for (let r = 4; r <= 160; r += 4) for (let a = 0; a < 16; a++) { const x = Q.x + Math.cos(a / 16 * TAU) * r, y = Q.y + Math.sin(a / 16 * TAU) * r; if (boxFree(x, y, 4) && !solidT(x / 16 | 0, y / 16 | 0)) { Q.x = x; Q.y = y; Q.kx = Q.ky = 0; return true; } }
   return false;
 }
+// botón de emergencia: lleva al héroe a la hoguera del último pueblo donde descansó
+function goToFire() {
+  if (!S || P.dead) return;
+  if (CO.on && CO.role === 'guest' && CO.R) { P.x = CO.R.x; P.y = CO.R.y; unstick(); P.kx = P.ky = 0; P.inv = 1.5; snapCam(); toast('Volviste junto a ' + CO.R.n); return; }
+  const t = TOWNS[S.spawn || 0];
+  DUN = null; enemies = []; projs = []; drops = []; MARKS = []; if (boss) { boss = null; $('bossbar').classList.add('hidden'); }
+  P.x = t.x * 16 + 8; P.y = (t.y + 2) * 16 + 8; P.kx = P.ky = 0; P.roll = 0; P.inv = 1.5; unstick(); MIN = null;
+  curZone = -1; snapCam(); saveGame(); sfx('heal'); burst(P.x, P.y - 8, '#ffcf4a', 16); toast('Volviste a la hoguera de ' + t.n);
+}
 function applyBuilds() {
   BSPOTS.forEach((sp, ti) => sp.forEach(([x, y, k]) => { const i = idx(x, y), b = built(ti, k); O[i] = b ? 29 : 31; O[i + 1] = b ? 30 : 0; }));
 }
@@ -2472,7 +2481,10 @@ addEventListener('appinstalled', () => { installEvt = null; updInstallBtn(); toa
     const h = location.hostname, okHost = location.protocol === 'https:' || h === 'localhost' || h === '127.0.0.1';
     if (!('serviceWorker' in navigator) || !okHost || /claude|anthropic/.test(h)) return;
     APP_OK = true;
-    const reg = () => navigator.serviceWorker.register('sw.js').catch(() => { });
+    const had = !!navigator.serviceWorker.controller; let reloaded = false;
+    // cuando llega una versión nueva: en la portada recarga sola; en juego, avisa
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || reloaded) return; reloaded = true; if (!started) location.reload(); else toast('Hay una versión nueva del juego. Se usará la próxima vez que lo abras', 'evo'); });
+    const reg = () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { try { r.update(); } catch (e) { } }).catch(() => { });
     if (document.readyState === 'complete') reg(); else addEventListener('load', reg);
   } catch (e) { }
 })();
@@ -2679,7 +2691,8 @@ function tabTienda() {
   <h3>Objetos y materiales</h3><div class="mats">${SHOP.map(k => { const it = ITEMS[k]; return `<div class="mat"><span><span class="dot" style="background:${it.mat ? matCol(it.mat) : '#ff8a7a'}"></span>${esc(it.n)} · ${it.price} oro<br><span class="mut">${it.mat ? matDesc(it.mat) : esc(it.d)} · tienes ${S.inv[k] || 0}</span></span><button class="btn" data-a="buy:${k}" ${S.gold < it.price ? 'disabled' : ''}>Comprar</button></div>`; }).join('')}</div>`;
 }
 function tabAjustes() {
-  return `<h2>Ajustes</h2><div class="btns"><button class="btn${AU.music ? '' : ' sec'}" data-a="mus">Música: ${AU.music ? 'sí' : 'no'}</button><button class="btn${AU.sfx ? '' : ' sec'}" data-a="sfxt">Efectos: ${AU.sfx ? 'sí' : 'no'}</button><button class="btn sec" data-a="save">Guardar ahora</button><button class="btn${PERF.eco ? '' : ' sec'}" data-a="eco">Ahorro de batería: ${PERF.eco ? 'sí' : 'no'}</button></div>
+  return `<h2>Ajustes</h2><div class="btns"><button class="btn${AU.music ? '' : ' sec'}" data-a="mus">Música: ${AU.music ? 'sí' : 'no'}</button><button class="btn${AU.sfx ? '' : ' sec'}" data-a="sfxt">Efectos: ${AU.sfx ? 'sí' : 'no'}</button><button class="btn sec" data-a="save">Guardar ahora</button><button class="btn sec" data-a="fire">Volver a la hoguera</button><button class="btn${PERF.eco ? '' : ' sec'}" data-a="eco">Ahorro de batería: ${PERF.eco ? 'sí' : 'no'}</button></div>
+  <p class="mut">Volver a la hoguera te lleva junto al fuego del último pueblo donde descansaste, sin perder nada. Úsalo si quedas atrapado.</p>
   <p class="mut">El ahorro de batería limita el juego a 30 imágenes por segundo, acerca un poco la cámara y quita contornos, brillos y parte de las partículas. Se nota menos fluido pero gasta menos y va más parejo en celulares.</p>
   <h3>Controles</h3><p>Pantalla táctil: arrastra en la mitad izquierda para moverte. Atacar (mantén pulsado para atacar seguido, también sirve para hablar y abrir cofres), Rodar para esquivar y Poción para curarte.</p><p>Teclado: WASD o flechas para moverte, Espacio o J para atacar e interactuar, K o Mayús para rodar, Q para poción, Tab o I para el menú, M para la música.</p>
   <p class="mut">La partida se guarda sola cada minuto, al descansar en la fogata y al vencer a un guardián. Se guarda solo en este navegador. Si sales del juego dentro de una mazmorra, vuelves a su entrada.</p>
@@ -2714,6 +2727,7 @@ function menuAct(a) {
   else if (k === 'eco') { PERF.eco = !PERF.eco; try { localStorage.setItem('ecosAlba_perf', JSON.stringify(PERF)); } catch (e) { } resize(); snapCam(); }
   else if (k === 'coop') coopAct(v);
   else if (k === 'install') doInstall();
+  else if (k === 'fire') { closeMenu(); goToFire(); return; }
   else if (SYSACTS.includes(k)) sysAct(k, v);
   else if (k[0] === 'm' && ['msel', 'mlead', 'mfeed', 'mnode', 'mevo'].includes(k)) espAct(k, v);
   else if (k === 'del') delArm = true;

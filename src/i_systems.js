@@ -31,6 +31,15 @@ function unstick(Q = P) {
   for (let r = 4; r <= 160; r += 4) for (let a = 0; a < 16; a++) { const x = Q.x + Math.cos(a / 16 * TAU) * r, y = Q.y + Math.sin(a / 16 * TAU) * r; if (boxFree(x, y, 4) && !solidT(x / 16 | 0, y / 16 | 0)) { Q.x = x; Q.y = y; Q.kx = Q.ky = 0; return true; } }
   return false;
 }
+// botón de emergencia: lleva al héroe a la hoguera del último pueblo donde descansó
+function goToFire() {
+  if (!S || P.dead) return;
+  if (CO.on && CO.role === 'guest' && CO.R) { P.x = CO.R.x; P.y = CO.R.y; unstick(); P.kx = P.ky = 0; P.inv = 1.5; snapCam(); toast('Volviste junto a ' + CO.R.n); return; }
+  const t = TOWNS[S.spawn || 0];
+  DUN = null; enemies = []; projs = []; drops = []; MARKS = []; if (boss) { boss = null; $('bossbar').classList.add('hidden'); }
+  P.x = t.x * 16 + 8; P.y = (t.y + 2) * 16 + 8; P.kx = P.ky = 0; P.roll = 0; P.inv = 1.5; unstick(); MIN = null;
+  curZone = -1; snapCam(); saveGame(); sfx('heal'); burst(P.x, P.y - 8, '#ffcf4a', 16); toast('Volviste a la hoguera de ' + t.n);
+}
 function applyBuilds() {
   BSPOTS.forEach((sp, ti) => sp.forEach(([x, y, k]) => { const i = idx(x, y), b = built(ti, k); O[i] = b ? 29 : 31; O[i + 1] = b ? 30 : 0; }));
 }

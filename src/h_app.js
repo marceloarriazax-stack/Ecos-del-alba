@@ -13,7 +13,10 @@ addEventListener('appinstalled', () => { installEvt = null; updInstallBtn(); toa
     const h = location.hostname, okHost = location.protocol === 'https:' || h === 'localhost' || h === '127.0.0.1';
     if (!('serviceWorker' in navigator) || !okHost || /claude|anthropic/.test(h)) return;
     APP_OK = true;
-    const reg = () => navigator.serviceWorker.register('sw.js').catch(() => { });
+    const had = !!navigator.serviceWorker.controller; let reloaded = false;
+    // cuando llega una versión nueva: en la portada recarga sola; en juego, avisa
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || reloaded) return; reloaded = true; if (!started) location.reload(); else toast('Hay una versión nueva del juego. Se usará la próxima vez que lo abras', 'evo'); });
+    const reg = () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { try { r.update(); } catch (e) { } }).catch(() => { });
     if (document.readyState === 'complete') reg(); else addEventListener('load', reg);
   } catch (e) { }
 })();
