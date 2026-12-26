@@ -362,7 +362,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sav
 function beginPlay(save) {
   auInit();
   S = save || newSave(); DUN = null; P.x = S.x; P.y = S.y; P.dead = false; P.inv = 1; S.hp = clamp(S.hp, 1, maxHp());
-  applyGates(); applyFog(); explore(); started = true; curZone = -1; enemies = []; projs = []; drops = []; boss = null; MIN = null; MARKS = []; applyBuilds(); applyGearLook();
+  applyGates(); applyFog(); explore(); started = true; curZone = -1; enemies = []; projs = []; drops = []; boss = null; MIN = null; MARKS = []; applyBuilds(); applyGearLook(); unstick();
   BOSSES.forEach((b, k) => { if (MBOSS[k] && S.bosses[b.id] && giveMin(MBOSS[k], true)) setTimeout(() => toast(MF[MBOSS[k] + '0'].n + ' se unió a ti por vencer a ' + b.n + '. Míralo en Menú, Espíritus', 'evo'), 1500 + k * 600); });
   $('title').classList.add('hidden'); $('hud').classList.remove('hidden'); if (touchUI) $('touch').classList.remove('hidden');
   snapCam(); updPause(); zoneCheck();

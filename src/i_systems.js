@@ -25,6 +25,12 @@ function findBuildSpots() {
 }
 const built = (ti, k) => !!(S && S.builds[ti] && S.builds[ti][k]);
 const builtCount = k => S ? Object.values(S.builds).filter(b => b && b[k]).length : 0;
+// si el héroe quedó dentro de algo sólido (por ejemplo, una obra recién construida), lo lleva al lugar libre más cercano
+function unstick(Q = P) {
+  if (!S || boxFree(Q.x, Q.y, 4)) return false;
+  for (let r = 4; r <= 160; r += 4) for (let a = 0; a < 16; a++) { const x = Q.x + Math.cos(a / 16 * TAU) * r, y = Q.y + Math.sin(a / 16 * TAU) * r; if (boxFree(x, y, 4) && !solidT(x / 16 | 0, y / 16 | 0)) { Q.x = x; Q.y = y; Q.kx = Q.ky = 0; return true; } }
+  return false;
+}
 function applyBuilds() {
   BSPOTS.forEach((sp, ti) => sp.forEach(([x, y, k]) => { const i = idx(x, y), b = built(ti, k); O[i] = b ? 29 : 31; O[i + 1] = b ? 30 : 0; }));
 }
@@ -32,7 +38,7 @@ function bCost(ti, k) { const c = BTYPES[k].cost, m = 1 + ti * .5, o = { gold: M
 function canBuild(ti, k) { const c = bCost(ti, k); return !built(ti, k) && S.gold >= c.gold && Object.keys(c).every(it => it === 'gold' || (S.inv[it] || 0) >= c[it]); }
 function doBuild(ti, k) {
   if (!canBuild(ti, k)) return; const c = bCost(ti, k); S.gold -= c.gold; for (const it in c) if (it !== 'gold') { S.inv[it] -= c[it]; if (S.inv[it] <= 0) delete S.inv[it]; }
-  (S.builds[ti] = S.builds[ti] || {})[k] = 1; applyBuilds(); sfx('evo'); shake = .25;
+  (S.builds[ti] = S.builds[ti] || {})[k] = 1; applyBuilds(); if (unstick()) snapCam(); if (MIN && !boxFree(MIN.x, MIN.y, 3)) { MIN.x = P.x; MIN.y = P.y; } sfx('evo'); shake = .25;
   const sp = BSPOTS[ti].find(s => s[2] === k); if (sp) for (let i = 0; i < 3; i++) burst(sp[0] * 16 + 16, sp[1] * 16, '#ffcf4a', 20, 80);
   toast('Construiste ' + BTYPES[k].n + ' en ' + TOWNS[ti].n, 'evo');
   if (BKEYS.every(x => built(ti, x))) { const g = TOWNG[ti]; S.gold += 250 + ti * 150; giveGear(g, true); setTimeout(() => dialog([{ n: TOWNS[ti].n, t: '¡El pueblo está completo! Los vecinos te regalan ' + (250 + ti * 150) + ' de oro y ' + GEAR[g].n + '.' }]), 500); }

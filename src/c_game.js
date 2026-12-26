@@ -388,6 +388,7 @@ function updPlayer(dt) {
   input.roll = false;
   P.rg = (P.rg || 0) + dt; if (P.rg >= 5) { P.rg = 0; const rg = gearStat('regen'); if (rg > 0 && S.hp < maxHp()) S.hp = Math.min(maxHp(), S.hp + rg); }
   updTraps(dt);
+  if (!boxFree(P.x, P.y, 4)) { P.stuck = (P.stuck || 0) + dt; if (P.stuck > .4) { P.stuck = 0; unstick(); } } else P.stuck = 0;
   P.near = findNear();
   if (input.atk && P.near) { input.atk = false; input.atkHeld = false; interact(P.near); }
   else if ((input.atk || input.atkHeld) && P.cd <= 0 && P.roll <= 0) attack();
