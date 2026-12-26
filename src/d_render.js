@@ -62,6 +62,7 @@ function render() {
     else if (d.kind === 'gold') { R(x - 2, y - 5 - z + bob, 4, 4, '#d9a13a'); R(x - 1, y - 5 - z + bob, 2, 1, '#fff2a0'); R(x - 2, y - 2 - z + bob, 4, 1, '#a8741f'); }
     else { const it = ITEMS[d.id], col = it.mat ? matCol(it.mat) : '#ff8a7a'; R(x - 3, y - 7 - z + bob, 6, 6, '#1a1410'); R(x - 2, y - 6 - z + bob, 4, 4, col); R(x - 2, y - 6 - z + bob, 1, 1, '#fff'); if ((T * 4 | 0) % 2) R(x + 2, y - 8 - z + bob, 1, 1, '#fff'); }
   }
+  if (MARKS.length) drawMarks();
   // entidades y objetos ordenados por profundidad
   const ents = npcs.slice(); for (const e of enemies) ents.push(e); if (boss) ents.push(boss); if (started) ents.push(P); if (started && CO.on && CO.R) ents.push(CO.R); if (started && MIN) ents.push(MIN); if (started && CO.on && CO.RM) ents.push(CO.RM);
   ents.sort((a, b) => a.y - b.y);
@@ -80,7 +81,7 @@ function render() {
   for (const n of nums) { ctx.globalAlpha = clamp(n.life * 2, 0, 1); drawTxt(n.txt, n.x, n.y, n.col); }
   ctx.globalAlpha = 1;
   // indicador de interacción
-  if (P.near && !paused) { const n = P.near; let x, y; if (n.k === 'npc') { x = n.ref.x; y = n.ref.y - 24; } else if (n.k === 'chest') { x = n.ref.x * 16 + 8; y = n.ref.y * 16 - 4; } else if (n.k === 'dun') { x = n.ref.x * 16 + 8; y = n.ref.y * 16 - 22; } else if (n.k === 'down' || n.k === 'up') { x = P.x; y = P.y - 28; } else { x = CX * 16 + 8; y = CY * 16 - 8; } const b = Math.round(Math.sin(T * 6)); R(x - 3, y - 7 + b, 7, 9, '#1a1410'); R(x - 2, y - 6 + b, 5, 7, '#ffcf4a'); R(x, y - 5 + b, 1, 3, '#1a1410'); R(x, y - 1 + b, 1, 1, '#1a1410'); }
+  if (P.near && !paused) { const n = P.near; let x, y; if (n.k === 'npc') { x = n.ref.x; y = n.ref.y - 24; } else if (n.k === 'chest') { x = n.ref.x * 16 + 8; y = n.ref.y * 16 - 4; } else if (n.k === 'dun') { x = n.ref.x * 16 + 8; y = n.ref.y * 16 - 22; } else if (n.k === 'down' || n.k === 'up') { x = P.x; y = P.y - 28; } else if (n.px) { x = n.px; y = n.py; } else { x = CX * 16 + 8; y = CY * 16 - 8; } const b = Math.round(Math.sin(T * 6)); R(x - 3, y - 7 + b, 7, 9, '#1a1410'); R(x - 2, y - 6 + b, 5, 7, '#ffcf4a'); R(x, y - 5 + b, 1, 3, '#1a1410'); R(x, y - 1 + b, 1, 1, '#1a1410'); }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawAmbient();
   drawLight(cx, cy);
@@ -89,7 +90,7 @@ function drawEnt(e) {
   if (e === P || (CO.R && e === CO.R)) { drawPlayer(e); return; }
   if (e.isMin) { drawMinionEnt(e); return; }
   if (e.npc) { pell(e.x, e.y, 4, 1, 'rgba(0,0,0,.28)'); if (PERF.eco) hum(e.x, e.y, e.dir, e.fr, e.pal, false, { noShadow: 1 }); else outlined(e.x, e.y, 40, () => hum(e.x, e.y, e.dir, e.fr, e.pal, false)); return; }
-  if (e.boss) { pell(e.x, e.y, e.r, 3, 'rgba(0,0,0,.32)'); outlined(e.x, e.y, 128, () => drawBoss(e), e.st === 'charge' && e.wt > 0 && (T * 12 | 0) % 2 ? .7 : 1); return; }
+  if (e.boss) { if (e.phase >= 2) { ctx.globalAlpha = .18 + Math.sin(T * 6) * .07 + (e.st === 'phase' ? .25 : 0); pell(e.x, e.y - e.r - (e.z || 0), e.r + 6 + e.phase * 3, e.r + 4 + e.phase * 2, e.phase >= 3 ? '#ff3a2a' : e.b.col); ctx.globalAlpha = 1; } pell(e.x, e.y, e.r, 3, 'rgba(0,0,0,.32)'); outlined(e.x, e.y, 128, () => drawBoss(e), e.st === 'charge' && e.wt > 0 && (T * 12 | 0) % 2 ? .7 : 1); return; }
   const sz = e.elite || e.k === 'yeti' || e.k === 'golem' || e.k === 'armadura' ? 64 : 44;
   pell(e.x, e.y, Math.max(3, e.r - 1), 1, 'rgba(0,0,0,.28)');
   if (e.elite) { ctx.globalAlpha = .25 + Math.sin(T * 5) * .1; pell(e.x, e.y - e.r, e.r + 6, e.r + 4, '#ff4a3a'); ctx.globalAlpha = 1; }
@@ -101,6 +102,7 @@ function drawEnt(e) {
   hpBar(e, Math.round(e.x), top - 2);
 }
 function drawObj(o, tx, ty) {
+  if (o >= 26 && drawSysObj(o, tx, ty)) return;
   const X = tx * 16, Y = ty * 16;
   if (o === 10) { // fogata
     pell(X + 8, Y + 13, 7, 2, 'rgba(0,0,0,.3)');

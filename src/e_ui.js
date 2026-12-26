@@ -117,9 +117,9 @@ $('dlg').addEventListener('click', advDialog);
 // ================= menú =================
 let menuOpen = false, mTab = 'armas', menuW = 0, treeType = 'espada', menuNode = null, delArm = false;
 function updPause() { paused = !started || menuOpen || dlgOpen; }
-function tabs() { const t = [['armas', 'Armas'], ['arbol', 'Árbol'], ['esp', 'Espíritus'], ['bolsa', 'Bolsa'], ['heroe', 'Héroe'], ['mapa', 'Mapa']]; if (curZone === 0) t.push(['tienda', 'Tienda']); t.push(['coop', 'Cooperativo'], ['ajustes', 'Ajustes']); return t; }
+function tabs() { const t = [['armas', 'Armas'], ['arbol', 'Árbol'], ['equipo', 'Equipo'], ['esp', 'Espíritus'], ['bolsa', 'Bolsa'], ['heroe', 'Héroe'], ['mapa', 'Mapa']]; const th = townHere(); if (th >= 0) { t.push(['pueblo', 'Construir']); if (built(th, 'taller')) t.push(['forja', 'Forja']); } if (curZone === 0) t.push(['tienda', 'Tienda']); t.push(['coop', 'Cooperativo'], ['ajustes', 'Ajustes']); return t; }
 function openMenu(tab) {
-  if (!started || P.dead) return; menuOpen = true; input.atkHeld = false; if (tab) mTab = tab; if (mTab === 'tienda' && curZone !== 0) mTab = 'armas';
+  if (!started || P.dead) return; menuOpen = true; input.atkHeld = false; if (tab) mTab = tab; if ((mTab === 'tienda' && curZone !== 0) || ((mTab === 'pueblo' || mTab === 'forja') && townHere() < 0)) mTab = 'armas';
   menuW = clamp(menuW, 0, S.weapons.length - 1); if (tab === 'arbol' || !menuNode) { treeType = node(S.weapons[menuW]).type; menuNode = S.weapons[menuW].id; }
   delArm = false; $('menu').classList.remove('hidden'); renderMenu(); updPause(); sfx('ui');
 }
@@ -197,6 +197,7 @@ function tabTienda() {
   return `<h2>Tienda de Tobin</h2><p class="mut">Tienes ${S.gold} de oro. Comprar un arma nueva te deja explorar otra rama de su árbol. Las gemas raras no se venden: se encuentran en mazmorras y guardianes.</p>
   <h3>Armas</h3><div class="mats">${SHOPW.filter(x => x[2] <= Math.max(0, TOWNMAP[idx(P.x / 16 | 0, P.y / 16 | 0)] - 1)).map(([id, pr]) => `<div class="mat"><span>${esc(WEAP[id].name)}<br><span class="mut">${WTYPES[WEAP[id].type].n} · ${pr} oro</span></span><button class="btn" data-a="buyw:${id}" ${S.gold < pr || S.weapons.length >= MAXW ? 'disabled' : ''}>Comprar</button></div>`).join('')}</div>
   ${SHOPW.some(x => x[2] > Math.max(0, TOWNMAP[idx(P.x / 16 | 0, P.y / 16 | 0)] - 1)) ? '<p class="mut">En los pueblos que siguen en el camino, Tobin vende más tipos de armas.</p>' : ''}
+  <h3>Equipo</h3><div class="mats">${SHOPG.map(id => `<div class="mat"><span><span class="dot" style="background:${GEAR[id].col}"></span>${esc(GEAR[id].n)} · ${GEAR[id].price} oro<br><span class="mut">${SLOTN[GEAR[id].slot]}: ${gearDesc(id)}</span></span><button class="btn" data-a="buyg:${id}" ${S.gold < GEAR[id].price ? 'disabled' : ''}>Comprar</button></div>`).join('')}</div>
   <h3>Objetos y materiales</h3><div class="mats">${SHOP.map(k => { const it = ITEMS[k]; return `<div class="mat"><span><span class="dot" style="background:${it.mat ? matCol(it.mat) : '#ff8a7a'}"></span>${esc(it.n)} · ${it.price} oro<br><span class="mut">${it.mat ? matDesc(it.mat) : esc(it.d)} · tienes ${S.inv[k] || 0}</span></span><button class="btn" data-a="buy:${k}" ${S.gold < it.price ? 'disabled' : ''}>Comprar</button></div>`; }).join('')}</div>`;
 }
 function tabAjustes() {
@@ -209,7 +210,7 @@ function tabAjustes() {
 }
 function renderMenu() {
   $('tabs').innerHTML = tabs().map(([k, n]) => `<button class="${k === mTab ? 'on' : ''}" data-a="tab:${k}">${n}</button>`).join('');
-  const f = { armas: tabArmas, arbol: tabArbol, bolsa: tabBolsa, heroe: tabHeroe, mapa: tabMapa, tienda: tabTienda, coop: tabCoop, esp: tabEsp, ajustes: tabAjustes }[mTab] || tabArmas;
+  const f = { armas: tabArmas, arbol: tabArbol, bolsa: tabBolsa, heroe: tabHeroe, mapa: tabMapa, tienda: tabTienda, coop: tabCoop, esp: tabEsp, equipo: tabEquipo, pueblo: tabPueblo, forja: tabForja, ajustes: tabAjustes }[mTab] || tabArmas;
   const body = $('mBody'), st = body.scrollTop, tw = body.querySelector('.treewrap'), tsl = tw ? tw.scrollLeft : 0, tst = tw ? tw.scrollTop : 0;
   body.innerHTML = f(); body.scrollTop = st; const tw2 = body.querySelector('.treewrap'); if (tw2) { tw2.scrollLeft = tsl; tw2.scrollTop = tst; }
   if (mTab === 'mapa') drawBigMap();
@@ -235,6 +236,7 @@ function menuAct(a) {
   else if (k === 'eco') { PERF.eco = !PERF.eco; try { localStorage.setItem('ecosAlba_perf', JSON.stringify(PERF)); } catch (e) { } resize(); snapCam(); }
   else if (k === 'coop') coopAct(v);
   else if (k === 'install') doInstall();
+  else if (SYSACTS.includes(k)) sysAct(k, v);
   else if (k[0] === 'm' && ['msel', 'mlead', 'mfeed', 'mnode', 'mevo'].includes(k)) espAct(k, v);
   else if (k === 'del') delArm = true;
   else if (k === 'del2') { try { localStorage.removeItem(SKEY); localStorage.removeItem(OLDKEY); } catch (e) { } location.reload(); return; }
@@ -264,6 +266,7 @@ function sanitize(d) {
   s.eq = clamp(s.eq | 0, 0, s.weapons.length - 1); for (const k in s.inv) if (!ITEMS[k]) delete s.inv[k];
   for (const k of ['dun', 'relics', 'bosses', 'chests', 'seen']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
   s.spawn = clamp(s.spawn | 0, 0, TOWNS.length - 1);
+  if (!s.gear || typeof s.gear !== 'object') s.gear = {}; for (const sl of ['armor', 'ring', 'amulet']) if (!GEAR[s.gear[sl]] || GEAR[s.gear[sl]].slot !== sl) s.gear[sl] = null; s.gearInv = Array.isArray(s.gearInv) ? s.gearInv.filter(id => GEAR[id]) : []; for (const k of ['builds', 'harv']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
   if (!Array.isArray(s.minions)) s.minions = []; s.minions = s.minions.filter(m => m && MF[m.f]).map(m => ({ f: m.f, lvl: clamp(m.lvl | 0 || 1, 1, MLVLMAX), xp: Math.max(0, +m.xp || 0) })); if (!s.mseen || typeof s.mseen !== 'object') s.mseen = {}; s.mq = s.minions.length ? clamp(s.mq | 0, 0, s.minions.length - 1) : -1;
   const rg = inb(s.x / 16 | 0, s.y / 16 | 0) && s.y < WH * 16 ? cellReg(s.x / 16 | 0, s.y / 16 | 0) : -1, okReg = rg === 0 || (rg > 0 && s.bosses[BOSSES[rg - 1].id]);
   if (!okReg || !inb(s.x / 16 | 0, s.y / 16 | 0) || s.y >= WH * 16 || solidT(s.x / 16 | 0, s.y / 16 | 0)) { const t = TOWNS[s.spawn]; s.x = t.x * 16 + 8; s.y = (t.y + 2) * 16 + 8; }
@@ -332,7 +335,7 @@ function frame(ts) {
       separate();
     }
     updProjs(dt); updDrops(dt);
-    if (!guest) { spawnMgr(dt); bossMgr(); }
+    if (!guest) { spawnMgr(dt); bossMgr(); updMarks(dt); }
   }
   if (CO.on) coopFrame(dt);
   if (started && !paused) {
@@ -359,7 +362,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sav
 function beginPlay(save) {
   auInit();
   S = save || newSave(); DUN = null; P.x = S.x; P.y = S.y; P.dead = false; P.inv = 1; S.hp = clamp(S.hp, 1, maxHp());
-  applyGates(); applyFog(); explore(); started = true; curZone = -1; enemies = []; projs = []; drops = []; boss = null; MIN = null;
+  applyGates(); applyFog(); explore(); started = true; curZone = -1; enemies = []; projs = []; drops = []; boss = null; MIN = null; MARKS = []; applyBuilds(); applyGearLook();
   BOSSES.forEach((b, k) => { if (MBOSS[k] && S.bosses[b.id] && giveMin(MBOSS[k], true)) setTimeout(() => toast(MF[MBOSS[k] + '0'].n + ' se unió a ti por vencer a ' + b.n + '. Míralo en Menú, Espíritus', 'evo'), 1500 + k * 600); });
   $('title').classList.add('hidden'); $('hud').classList.remove('hidden'); if (touchUI) $('touch').classList.remove('hidden');
   snapCam(); updPause(); zoneCheck();
@@ -387,8 +390,8 @@ function boot(hd) {
   ctx = $('c').getContext('2d');
   try { const a = JSON.parse(localStorage.getItem('ecosAlba_audio') || 'null'); if (a) { AU.music = a.m !== false; AU.sfx = a.s !== false; } } catch (e) { }
   try { const pf = JSON.parse(localStorage.getItem('ecosAlba_perf') || 'null'); if (pf) PERF.eco = !!pf.eco; } catch (e) { }
-  genWorld(); CHESTS.forEach(c => CHESTMAP[idx(c.x, c.y)] = c);
-  genTiles(); genFringes(); genObjSprites(); genExtraSprites(); genLightSprites(); genMap(); initNpcs(); resize();
+  genWorld(); CHESTS.forEach(c => CHESTMAP[idx(c.x, c.y)] = c); findBuildSpots(); applyBuilds();
+  genTiles(); genFringes(); genObjSprites(); genExtraSprites(); genSysSprites(); genLightSprites(); genMap(); initNpcs(); resize();
   const hot = hd && hd.save ? sanitize(hd.save) : null, ls = sanitize(readSave()), sv = hot || ls;
   const tc = $('tCont'); if (!sv) tc.classList.add('hidden'); else tc.textContent = 'Continuar (Nv ' + sv.lvl + ')';
   $('tNew').onclick = () => { if (sv && !$('tNew').dataset.sure) { $('tNew').dataset.sure = 1; $('tNew').textContent = 'Toca otra vez: se borra tu partida'; return; } beginPlay(null); };

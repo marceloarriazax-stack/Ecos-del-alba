@@ -96,8 +96,15 @@ const ITEMS = {
   esmeralda: { n: 'Esmeralda de céfiro', mat: { v: 7 }, price: 280 },
   perla: { n: 'Perla del alba', mat: { l: 7 }, price: 280 },
   prisma: { n: 'Prisma arcoíris', mat: { f: 3, h: 3, r: 3, v: 3, l: 3 }, price: 0 },
+  madera: { n: 'Madera', d: 'Para construir en los pueblos. Sale de barriles y cofres.', price: 40 },
+  piedra: { n: 'Piedra labrada', d: 'Para construir en los pueblos. Sale de cofres de mazmorra.', price: 60 },
+  plano_fuente: { n: 'Plano de fuente', d: 'Permite construir una Fuente del Alba en un pueblo.', price: 0 },
+  plano_huerto: { n: 'Plano de huerto', d: 'Permite construir un Huerto en un pueblo.', price: 0 },
+  plano_torre: { n: 'Plano de torre', d: 'Permite construir una Torre del vigía en un pueblo.', price: 0 },
+  plano_taller: { n: 'Plano de taller', d: 'Permite construir un Taller de forja en un pueblo.', price: 0 },
 };
-const SHOP = ['pocion', 'elixir', 'polvo', 'afilar', 'ascua', 'escarcha', 'chispa', 'pluma', 'destello', 'colmillo'];
+const PLANOS = ['plano_fuente', 'plano_huerto', 'plano_torre', 'plano_taller'];
+const SHOP = ['pocion', 'elixir', 'polvo', 'afilar', 'ascua', 'escarcha', 'chispa', 'pluma', 'destello', 'colmillo', 'madera', 'piedra'];
 // [arma, precio, desde qué pueblo se vende (0 = Alba)]
 const SHOPW = [['espada0', 300, 0], ['daga0', 240, 0], ['hacha0', 450, 0], ['lanza0', 520, 0], ['arco0', 460, 0], ['baculo0', 650, 0], ['estoque0', 400, 1], ['alabarda0', 580, 1], ['mandoble0', 620, 2], ['martillo0', 640, 2], ['hachadoble0', 600, 3], ['ballesta0', 720, 3], ['guadana0', 700, 4]];
 const MAXW = 12;
@@ -164,8 +171,8 @@ const GSOLID = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 1];
 // 16 suelo de mazmorra, 17 muro de mazmorra, 18 risco
 // 23 sello, 24 altar, 25 pedestal de reliquia
 // objetos: 19 escalera abajo, 20 escalera de salida, 21 barril, 22 entrada de mazmorra, 1 árbol,2 ciprés,3 roca,4 pilar,5 muro ruina,6 arbusto,7 pino nevado,8 casa,9 relleno,10 fogata,11 cofre,12 hongo deco,13 puesto,14 yunque,15 cristal,16 matojo,17 flores,18 pilar roto
-const OSOLID = [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1];
-const ODECO = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0];
+const OSOLID = [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0];
+const ODECO = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 const idx = (x, y) => y * MW + x;
 const inb = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
 function solidT(tx, ty) { if (!inb(tx, ty)) return true; const i = idx(tx, ty); return GSOLID[G[i]] || OSOLID[O[i]]; }
@@ -323,7 +330,7 @@ function floodReach() {
 }
 
 // ================= mazmorras por pisos =================
-const DCHEST = { 1: ['ascua', 'escarcha', 'chispa', 'pluma', 'afilar', 'pocion', 'polvo'], 2: ['pluma', 'destello', 'ascua', 'afilar', 'pocion', 'polvo'], 3: ['chispa', 'destello', 'escarcha', 'afilar', 'polvo', 'pocion'], 4: ['ascua', 'escarcha', 'chispa', 'colmillo', 'polvo', 'elixir'], 5: ['destello', 'escarcha', 'pluma', 'colmillo', 'polvo', 'elixir'] };
+const DCHEST = { 1: ['ascua', 'escarcha', 'chispa', 'pluma', 'afilar', 'pocion', 'polvo', 'madera', 'piedra'], 2: ['pluma', 'destello', 'ascua', 'afilar', 'pocion', 'polvo', 'madera', 'piedra'], 3: ['chispa', 'destello', 'escarcha', 'afilar', 'polvo', 'pocion', 'piedra'], 4: ['ascua', 'escarcha', 'chispa', 'colmillo', 'polvo', 'elixir', 'piedra'], 5: ['destello', 'escarcha', 'pluma', 'colmillo', 'polvo', 'elixir', 'piedra'] };
 const DRARE = { 1: ['rubi', 'zafiro'], 2: ['esmeralda', 'perla'], 3: ['topacio', 'perla'], 4: ['rubi', 'zafiro', 'topacio'], 5: ['perla', 'esmeralda', 'prisma'] };
 function genDungeon(z, fl, mode) {
   for (let y = WH; y < MH; y++) for (let x = 0; x < MW; x++) { const i = idx(x, y); G[i] = 17; O[i] = 0; Z[i] = 6; PATH[i] = 0; }
@@ -357,10 +364,31 @@ function genDungeon(z, fl, mode) {
   const placeChest = (r, items, gold, elite) => {
     for (let t = 0; t < 30; t++) { const x = r.x + 1 + Math.floor(rnd() * (r.w - 2)), y = r.y + 1 + Math.floor(rnd() * (r.h - 2)), i = idx(x, y); if (O[i] || (x === r.cx && Math.abs(y - r.cy) < 2)) continue; O[i] = 11; CHESTMAP[i] = { id: 'd' + i, x, y, z, gold, items, dun: true, elite, opened: false }; return; }
   };
-  if (mode === 'elite') placeChest(end, [pick(DRARE[z]), pick(DCHEST[z])], 25 * z + 30, true);
+  if (mode === 'elite') placeChest(end, [pick(DRARE[z]), pick(DCHEST[z])].concat(rnd() < .6 ? [pick(PLANOS)] : []), 25 * z + 30, true);
   if (mode === 'relic') { const r = chain[Math.max(1, chain.length - 2)]; out.relic = r; O[idx(r.cx, r.cy)] = 25; }
-  if (!boss) { const nC = ri(1, 2); for (let c = 0; c < nC; c++) { const r = chain[1 + Math.floor(rnd() * (chain.length - 1))]; placeChest(r, [rnd() < .08 + z * .03 ? pick(DRARE[z]) : pick(DCHEST[z])], ri(4, 12) * z, false); } }
+  if (!boss) { const nC = ri(1, 2); for (let c = 0; c < nC; c++) { const r = chain[1 + Math.floor(rnd() * (chain.length - 1))]; placeChest(r, [rnd() < .08 + z * .03 ? pick(DRARE[z]) : rnd() < .1 ? pick(PLANOS) : pick(DCHEST[z])], ri(4, 12) * z, false); } }
   for (const r of chain) { if (boss && r === end) continue; for (let n = 0; n < 2; n++) if (rnd() < .5) { const x = r.x + 1 + Math.floor(rnd() * (r.w - 2)), y = r.y + 1 + Math.floor(rnd() * (r.h - 2)), i = idx(x, y); if (!O[i] && !(x === r.cx && Math.abs(y - r.cy) < 2)) O[i] = 21; } }
+  // trampas: pinchos que suben y bajan, y rejillas de fuego
+  for (const r of chain) {
+    if (r === start || (boss && r === end)) continue;
+    const okT = (X, Y) => { const i = idx(X, Y); return G[i] === 16 && !O[i] && !(X === r.cx && Math.abs(Y - r.cy) < 2); };
+    if (rnd() < .25 + Math.min(.35, fl * .03) + z * .02) { const n = ri(2, 4 + (fl >> 2)), hz = rnd() < .5, x0 = r.x + 1 + Math.floor(rnd() * Math.max(1, r.w - 2 - (hz ? n : 0))), y0 = r.y + 1 + Math.floor(rnd() * Math.max(1, r.h - 2 - (hz ? 0 : n))); for (let k = 0; k < n; k++) { const X = hz ? x0 + k : x0, Y = hz ? y0 : y0 + k; if (okT(X, Y)) O[idx(X, Y)] = 27; } }
+    if (fl >= 3 && rnd() < .2 + z * .03) { const X = r.x + 1 + Math.floor(rnd() * (r.w - 2)), Y = r.y + 1 + Math.floor(rnd() * (r.h - 2)); if (okT(X, Y)) O[idx(X, Y)] = 28; }
+  }
+  // sala secreta tras una pared agrietada
+  if (!boss && rnd() < .55) for (let tries = 0; tries < 40; tries++) {
+    const r = chain[1 + Math.floor(rnd() * (chain.length - 1))], side = Math.floor(rnd() * 4), w = ri(4, 6), h = ri(3, 5); let cx2, cy2, sx, sy;
+    if (side < 2) { cy2 = r.y + 1 + Math.floor(rnd() * Math.max(1, r.h - 2)); cx2 = side ? r.x + r.w : r.x - 1; sx = side ? cx2 + 1 : cx2 - w; sy = cy2 - (h >> 1); }
+    else { cx2 = r.x + 1 + Math.floor(rnd() * Math.max(1, r.w - 2)); cy2 = side === 3 ? r.y + r.h : r.y - 1; sy = side === 3 ? cy2 + 1 : cy2 - h; sx = cx2 - (w >> 1); }
+    let ok = sx > 2 && sy > WH + 1 && sx + w < MW - 3 && sy + h < MH - 2;
+    for (let y = sy - 1; ok && y <= sy + h; y++) for (let x = sx - 1; ok && x <= sx + w; x++) if (G[idx(x, y)] !== 17) ok = false;
+    if (!ok || G[idx(cx2, cy2)] !== 17) continue;
+    for (let y = sy; y < sy + h; y++) for (let x = sx; x < sx + w; x++) floor(x, y);
+    G[idx(cx2, cy2)] = 16; O[idx(cx2, cy2)] = 26;
+    const qx = sx + (w >> 1), qy = sy + (h >> 1), qi = idx(qx, qy); O[qi] = 11;
+    CHESTMAP[qi] = { id: 's' + qi, x: qx, y: qy, z, gold: ri(20, 40) * z, items: [pick(PLANOS), pick(DRARE[z])], dun: true, elite: false, opened: false, gear: rnd() < .55 ? pick(GEARDROP[z]) : null };
+    out.secret = [cx2, cy2]; break;
+  }
   if (boss) for (const [dx, dy] of [[-7, -5], [7, -5], [-7, 5], [7, 5]]) O[idx(end.cx + dx, end.cy + dy)] = 4;
   return out;
 }

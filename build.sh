@@ -1,6 +1,6 @@
 #!/bin/bash
 cd "$(dirname "$0")/src"
-cat a_data_world.js b_sprites.js b2_gfx.js c_game.js d_render.js f_coop.js g_minion.js h_app.js e_ui.js > /tmp/game_all.js
+cat a_data_world.js b_sprites.js b2_gfx.js c_game.js d_render.js f_coop.js g_minion.js i_systems.js h_app.js e_ui.js > /tmp/game_all.js
 python3 - <<'PY'
 import hashlib, shutil, os
 src=open('shell.html').read()

@@ -1,6 +1,6 @@
 // Ecos del Alba: guarda el juego para jugar sin internet.
 // Las partidas viven en el almacenamiento del navegador (no en esta caché), así que actualizar o borrar la caché no las toca.
-const CACHE = 'ecos-alba-2706a3c8a3';
+const CACHE = 'ecos-alba-a2dfcd6e1b';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-192.png', './icons/maskable-512.png', './icons/apple-180.png', './icons/favicon-64.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('ecos-alba-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

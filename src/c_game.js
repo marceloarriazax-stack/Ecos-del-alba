@@ -15,9 +15,9 @@ function townD(x, y) { if (y >= WH * 16) return 99; let b = 99; for (const t of 
 const safeAt = (x, y) => townD(x, y) < .3;
 const chestOpen = c => c.dun ? c.opened : !!(S && S.chests[c.id]);
 
-const maxHp = () => 60 + (S.lvl - 1) * 12;
+const maxHp = () => 60 + (S.lvl - 1) * 12 + gearStat('hp') + builtCount('fuente') * 4;
 const fuerza = () => 2 + S.lvl;
-const defensa = () => 1 + (S.lvl - 1) * .8;
+const defensa = () => 1 + (S.lvl - 1) * .8 + gearStat('def');
 const xpNeed = l => Math.floor(20 * Math.pow(l, 1.55));
 const W = () => S.weapons[S.eq];
 const node = w => WEAP[w.id];
@@ -28,7 +28,7 @@ const MAXDUR = [70, 95, 125, 160, 220];
 const wMaxDur = w => MAXDUR[node(w).tier];
 function newWeapon(id) { const n = WEAP[id]; return { id, lvl: 1, xp: 0, pm: 0, dur: MAXDUR[n.tier], s: Object.assign({ atq: 0, f: 0, h: 0, r: 0, v: 0, l: 0 }, WSTART[n.type]) }; }
 function newSave() {
-  return { v: 1, x: CX * 16 + 8, y: (CY + 2) * 16 + 8, lvl: 1, xp: 0, hp: 60, gold: 20, weapons: [newWeapon('espada0')], eq: 0, inv: { pocion: 2, polvo: 1 }, dun: {}, relics: {}, spawn: 0, final: false, bosses: {}, chests: {}, seen: { espada0: 1 }, explored: '', time: 0, kills: 0, intro: false, dalia: false, ended: false, minions: [], mq: -1, mseen: {} };
+  return { v: 1, x: CX * 16 + 8, y: (CY + 2) * 16 + 8, lvl: 1, xp: 0, hp: 60, gold: 20, weapons: [newWeapon('espada0')], eq: 0, inv: { pocion: 2, polvo: 1 }, dun: {}, relics: {}, spawn: 0, final: false, bosses: {}, chests: {}, seen: { espada0: 1 }, explored: '', time: 0, kills: 0, intro: false, dalia: false, ended: false, minions: [], mq: -1, mseen: {}, gear: { armor: null, ring: null, amulet: null }, gearInv: [], builds: {}, harv: {} };
 }
 // ======= armas =======
 const wNeed = w => Math.floor(28 * Math.pow(w.lvl, 1.55) * (1 + .4 * node(w).tier));
@@ -75,8 +75,9 @@ function repairW(w) { w.dur = wMaxDur(w); sfx('mat'); toast(node(w).name + ' que
 function useItem(id, w) {
   const it = ITEMS[id]; if (!S.inv[id]) return;
   if (it.repair) { w = w || W(); if (w.dur >= wMaxDur(w)) { toast('Esa arma no necesita reparación'); return; } repairW(w); S.inv[id]--; if (!S.inv[id]) delete S.inv[id]; return; }
-  if (!it.heal) return; P.potCd = 2; S.hp = Math.min(maxHp(), S.hp + it.heal); S.inv[id]--; if (!S.inv[id]) delete S.inv[id]; sfx('heal'); burst(P.x, P.y - 8, '#7de38f', 16); }
+  if (!it.heal) return; P.potCd = 2; S.hp = Math.min(maxHp(), S.hp + it.heal * (1 + gearStat('pot') / 100)); S.inv[id]--; if (!S.inv[id]) delete S.inv[id]; sfx('heal'); burst(P.x, P.y - 8, '#7de38f', 16); }
 function addXP(a) {
+  a = Math.round(a * (1 + (gearStat('xp') + 5 * builtCount('torre')) / 100));
   S.xp += a;
   while (S.xp >= xpNeed(S.lvl)) { S.xp -= xpNeed(S.lvl); S.lvl++; S.hp = maxHp(); toast('¡Subiste a nivel ' + S.lvl + '! Más vida, fuerza y defensa', 'lvl'); sfx('lvl'); for (let i = 0; i < 2; i++) burst(P.x, P.y - 8, '#ffcf4a', 22); }
 }
@@ -159,17 +160,26 @@ function startPat(e, p) {
   else if (p === 'charge') { e.wt = .7; e.tx = TG.x; e.ty = TG.y; }
   else if (p === 'jump') { e.wt = .9; e.jx = e.x; e.jy = e.y; e.tx = TG.x; e.ty = TG.y; }
   else if (p === 'summon') { const n = ph2 ? 4 : 3; for (let i = 0; i < n; i++) { const a = i / n * TAU; const m = mkEnemy(b.minion, Math.max(1, b.lv - 3), e.x + Math.cos(a) * 28, e.y + Math.sin(a) * 20); if (!m.fly && !boxFree(m.x, m.y, 4)) { m.x = e.x; m.y = e.y + 4; } enemies.push(m); burst(m.x, m.y - 4, '#d59cff', 10); } sfx('boom'); }
+  else if (p === 'wall') { e.wt = .2; e.st2 = e.phase >= 3 ? 3 : 2; }
+  else if (p === 'rain') { e.wt = 1.1; const n = 4 + e.phase; for (let i = 0; i < n; i++) { const q = i % 2 && coopR() ? coopR() : TG, a = rnd() * TAU, r = i < 2 ? 0 : 16 + rnd() * 40; MARKS.push({ x: q.x + Math.cos(a) * r, y: q.y + Math.sin(a) * r * .7, t: .95 + i * .08, t0: .95 + i * .08, r: 18, dmg: e.atk * .9, col: b.col }); } sfx('eshot'); }
   else if (p === 'breath') { e.wt = 1.1; e.ba = Math.atan2(TG.y - 6 - (e.y - e.r), TG.x - e.x); e.bt = 0; }
 }
 function updBoss(e, dt) {
   commonStatus(e, dt); if (e.hp <= 0) return; e.slow = Math.min(e.slow, .5); TG = tgFor(e);
+  if (!e.phase) e.phase = 1;
+  if ((e.phase === 1 && e.hp < e.max * .66) || (e.phase === 2 && e.hp < e.max * .33)) {
+    e.phase++; e.st = 'phase'; e.wt = 1.4; e.invul = 1.4; e.kx = e.ky = 0; shake = .5; sfx('boom'); ring(e, 16, 60, e.b.col);
+    banner(e.b.n, e.phase === 2 ? 'Segunda fase' : 'Última fase'); $('bossN').textContent = e.b.n + ' · Nv ' + e.b.lv + ' · Fase ' + e.phase;
+    if (e.b.minion && enemies.length < 8) for (let i = 0; i < e.phase; i++) { const a = i / e.phase * TAU + 1, m = mkEnemy(e.b.minion, Math.max(1, e.b.lv - 2), e.x + Math.cos(a) * 30, e.y + Math.sin(a) * 22); if (!m.fly && !boxFree(m.x, m.y, 4)) { m.x = e.x; m.y = e.y + 4; } m.dun = !!DUN; enemies.push(m); }
+  }
+  if (e.st === 'phase') { e.wt -= dt; e.invul = e.wt; if (rnd() < .6) burst(e.x, e.y - e.r - (e.z || 0), e.b.col, 2, 60); if (e.wt <= 0) { e.st = 'idle'; e.pt = .6; } if (e.b.kind === 'serpent') { e.trail.unshift([e.x, e.y]); if (e.trail.length > 60) e.trail.pop(); } return; }
   const b = e.b, ph2 = e.hp < e.max * .5, dx = TG.x - e.x, dy = TG.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
   let mvx = 0, mvy = 0;
   if (e.st === 'idle') {
     if (!b.fixed) { const sp = (ph2 ? 34 : 24) * (e.slow > 0 ? .6 : 1); mvx = ux * sp; mvy = uy * sp; }
     const ph3 = e.hp < e.max * .3;
     e.pt -= dt * (ph3 ? 2 : ph2 ? 1.55 : 1.15);
-    if (e.pt <= 0 && !TG.dead) { if (!e.furia && ph3) { e.furia = true; banner(b.n, '¡Furia!'); shake = .4; } startPat(e, ph2 && e.pi % 3 === 2 ? (e.pi++, 'spiral') : b.pat[e.pi++ % b.pat.length]); }
+    if (e.pt <= 0 && !TG.dead) { if (!e.furia && ph3) { e.furia = true; banner(b.n, '¡Furia!'); shake = .4; } const pl = b.pat.concat(e.phase >= 2 ? ['wall'] : [], e.phase >= 3 ? ['rain', 'rain'] : []); startPat(e, ph2 && e.pi % 3 === 2 ? (e.pi++, 'spiral') : pl[e.pi++ % pl.length]); }
   } else if (e.st === 'ring') { if (e.wt > 0) { e.wt -= dt; if (e.wt <= 0) ring(e, 18, 70, b.col, e.t + .17); } else { e.st = 'idle'; e.pt = 2.1; } }
   else if (e.st === 'aimed') { e.wt -= dt; if (e.wt <= 0) { if (e.st2 > 0) { shootAt(e, TG.x, TG.y - 6, 110, b.col, .8, .8, ph2 ? 7 : 5); sfx('eshot'); e.st2--; e.wt = .38; } else { e.st = 'idle'; e.pt = 1.8; } } }
   else if (e.st === 'charge') {
@@ -187,6 +197,8 @@ function updBoss(e, dt) {
     if (e.bt <= 0) { e.bt = .085; const arms = e.hp < e.max * .3 ? 3 : 2; for (let k = 0; k < arms; k++) { const a = e.sa + k / arms * TAU; projs.push({ x: e.x, y: e.y - e.r, vx: Math.cos(a) * 85, vy: Math.sin(a) * 85, r: 3, life: 3, owner: 'e', dmg: e.atk * .65, col: b.col }); } }
     if (e.wt <= 0) { e.st = 'idle'; e.pt = 1.6; }
   }
+  else if (e.st === 'wall') { e.wt -= dt; if (e.wt <= 0) { if (e.st2 > 0) { const n = 26, ga = Math.atan2(TG.y - e.y, TG.x - e.x) + (rnd() - .5) * 1.2, gap = 3; for (let i = 0; i < n; i++) { const a = i / n * TAU; if (Math.abs(angDiff(a, ga)) < gap / n * TAU / 2 + .05) continue; projs.push({ x: e.x, y: e.y - e.r, vx: Math.cos(a) * 66, vy: Math.sin(a) * 66, r: 3, life: 4, owner: 'e', dmg: e.atk * .75, col: b.col }); } sfx('boom'); e.st2--; e.wt = .7; } else { e.st = 'idle'; e.pt = 1.6; } } }
+  else if (e.st === 'rain') { e.wt -= dt; if (e.wt <= 0) { e.st = 'idle'; e.pt = 1.4; } }
   else if (e.st === 'breath') {
     e.wt -= dt; e.bt -= dt;
     if (e.bt <= 0) { e.bt = .07; const k = 1 - e.wt / 1.1, a = e.ba + (k - .5) * 1.4; projs.push({ x: e.x + Math.cos(a) * 10, y: e.y - e.r + Math.sin(a) * 10, vx: Math.cos(a) * 115, vy: Math.sin(a) * 115, r: 4, life: 2, owner: 'e', dmg: e.atk * .7, col: b.col }); }
@@ -217,7 +229,7 @@ function killEnemy(e) {
 function bossDefeated(e) {
   const b = e.b; if (CO.on && CO.role === 'host') { coopSend({ t: 'boss', id: b.id }); CO.pb[b.id] = 1; } S.bosses[b.id] = 1; boss = null; $('bossbar').classList.add('hidden');
   drops.push({ x: e.x, y: e.y, kind: 'gold', v: b.lv * 25, t: 0, z: 0, vz: 80 });
-  [b.drops[0], b.drops[2], 'prisma'].forEach((id, i) => drops.push({ x: e.x + Math.cos(i * 1.3) * 14, y: e.y + Math.sin(i * 1.3) * 10, kind: 'item', id, t: 0, z: 0, vz: 90 }));
+  [b.drops[0], b.drops[2], 'prisma', PLANOS[BOSSES.indexOf(b) % 4] || 'plano_torre'].forEach((id, i) => drops.push({ x: e.x + Math.cos(i * 1.3) * 14, y: e.y + Math.sin(i * 1.3) * 10, kind: 'item', id, t: 0, z: 0, vz: 90 }));
   enemies.forEach(m => { m.dead = true; burst(m.x, m.y - 4, '#fff', 6); }); enemies = []; projs = projs.filter(p => p.owner === 'p');
   shake = .6;
   if (b.id === FINALB.id) { setMusic('pueblo'); setTimeout(() => { S.final = true; saveGame(); dialog(STORY.final, () => showEnding()); }, 1200); return; }
@@ -227,6 +239,7 @@ function bossDefeated(e) {
   setTimeout(() => {
     const pages = [{ n: b.n, t: STORY.freed[k] }, { n: 'Fragmento del Alba', t: 'Recuperaste un Fragmento del Alba (' + f + ' de 5). Una escalera de luz aparece en el centro de la sala.' }];
     pages.push({ n: 'Sello', t: next ? 'A lo lejos se oye un crujido: el sello del camino hacia ' + next.n + ' se rompió.' : 'El último sello se rompió. El camino al Santuario del Alba está abierto.' });
+    { const gid = pick(GEARDROP[k + 1] || GEARDROP[5]); giveGear(gid, true); pages.push({ n: 'Botín del guardián', t: 'Entre los restos encuentras ' + GEAR[gid].n + ' (' + gearDesc(gid) + '). Equípalo en Menú, Equipo.' }); }
     if (MBOSS[k] && giveMin(MBOSS[k], true)) pages.push({ n: 'Espíritu liberado', t: 'Del cuerpo del guardián brota una luz pequeña: ' + MF[MBOSS[k] + '0'].n + ', un ' + MT[MBOSS[k]].n.toLowerCase() + ', quiere acompañarte. Míralo en Menú, Espíritus.' });
     if (!S.relics[k + 1]) pages.push({ n: 'Nilo', t: 'Todavía no encontré la ' + RELICS[k].n + ' de esta mazmorra. Está en el piso ' + RELICS[k].fl + '.' });
     dialog(pages); toast(TOWNS[k].n + ' se reconstruye: las familias vuelven a sus casas', 'lvl');
@@ -267,7 +280,7 @@ function attack() {
   const ca = Math.cos(P.ang), sa = Math.sin(P.ang);
   if (wt.proj) { const sp = wt.ps || 210; projs.push({ x: P.x + ca * 8, y: P.y - 7 + sa * 8, vx: ca * sp, vy: sa * sp, r: wt.arrow ? 2 : 3 + (n.tier >= 3 ? 1 : 0), life: wt.pl || .75, owner: 'p', col, w, arrow: !!wt.arrow, pierce: !!wt.pierce || (n.type === 'arco' && n.tier >= 3) }); wearW(w); return; }
   const bx = P.x + ca * 14, by = P.y - 4 + sa * 14;
-  for (let yy = (by / 16 | 0) - 1; yy <= (by / 16 | 0) + 1; yy++) for (let xx = (bx / 16 | 0) - 1; xx <= (bx / 16 | 0) + 1; xx++) if (inb(xx, yy) && O[idx(xx, yy)] === 21 && dist(bx, by, xx * 16 + 8, yy * 16 + 10) < 18) breakBarrel(xx, yy);
+  for (let yy = (by / 16 | 0) - 1; yy <= (by / 16 | 0) + 1; yy++) for (let xx = (bx / 16 | 0) - 1; xx <= (bx / 16 | 0) + 1; xx++) if (inb(xx, yy) && O[idx(xx, yy)] === 21 && dist(bx, by, xx * 16 + 8, yy * 16 + 10) < 18) breakBarrel(xx, yy); else if (inb(xx, yy) && O[idx(xx, yy)] === 26 && dist(bx, by, xx * 16 + 8, yy * 16 + 8) < 20) breakCrack(xx, yy);
   for (const e of all) {
     const ex = e.x - P.x, ey = e.y - e.r * .8 - (e.z || 0) - (P.y - 6), d = Math.hypot(ex, ey);
     let hit = false;
@@ -279,19 +292,20 @@ function attack() {
 function breakBarrel(x, y) {
   O[idx(x, y)] = 0; burst(x * 16 + 8, y * 16 + 8, '#a06a34', 14, 70); sfx('heavy');
   if (CO.on && CO.role === 'guest') { coopSend({ t: 'barrel', x, y }); return; } if (CO.on && CO.role === 'host') CO.br.push([x, y]);
+  if (rnd() < .3) drops.push({ x: x * 16 + 4, y: y * 16 + 12, kind: 'item', id: 'madera', t: 0, z: 0, vz: 60 });
   if (rnd() < .3) drops.push({ x: x * 16 + 8, y: y * 16 + 12, kind: 'gold', v: ri(1, 4), t: 0, z: 0, vz: 60 });
   else if (rnd() < .12) drops.push({ x: x * 16 + 8, y: y * 16 + 12, kind: 'item', id: pick(['pocion', 'polvo', 'afilar']), t: 0, z: 0, vz: 60 });
 }
 function wearW(w) {
-  if (w.dur <= 0 || rnd() > .6) return; w.dur--;
+  if (w.dur <= 0 || rnd() > .6 * (1 - gearStat('dur') / 100)) return; w.dur--;
   if (w.dur === Math.floor(wMaxDur(w) * .2)) toast(node(w).name + ' está por romperse. Repárala con Polvo de reparación o con Dalia');
   if (w.dur === 0) { toast('¡' + node(w).name + ' se rompió! Hace muy poco daño hasta que la repares'); sfx('hurt'); }
 }
 function hitEnemy(e, w, ang, mult = 1, noFx = false) {
-  if (e.hp <= 0) return;
+  if (e.hp <= 0 || e.invul > 0) return;
   const wt = WTYPES[node(w).type]; let d = (fuerza() + w.s.atq) * wt.mul;
   for (const k of ELS) { const a = e.aff[k] ?? .5; d += w.s[k] * a * .6 * wt.mul; }
-  d *= (.9 + rnd() * .2) * mult * (w.dur <= 0 ? .3 : 1); const crit = rnd() < (wt.crit || .08); if (crit) d *= 1.6; d = Math.max(1, Math.round(d));
+  d *= (.9 + rnd() * .2) * mult * (w.dur <= 0 ? .3 : 1) * (1 + gearStat('atk') / 100); const crit = rnd() < (wt.crit || .08) + gearStat('crit') / 100; if (crit) d *= 1.6; d = Math.max(1, Math.round(d));
   const dom = domEl(w), weak = dom && (e.aff[dom] ?? .5) >= 2;
   e.hp -= d; e.hurt = .14; if (wt.stun) e.slow = Math.max(e.slow, 1); if (wt.leech && !noFx) S.hp = Math.min(maxHp(), S.hp + Math.max(1, Math.round(d * wt.leech)));
   const kb = wt.kb * (dom === 'v' ? 2 : 1) / (e.boss ? 7 : 1); e.kx += Math.cos(ang) * kb; e.ky += Math.sin(ang) * kb;
@@ -322,11 +336,14 @@ function findNear() {
     if ((o === 19 || o === 20) && DUN) { const d = dist(P.x, P.y, x * 16 + 8, y * 16 + 8); if (d < 20) { bd = d; best = { k: o === 19 ? 'down' : 'up', label: o === 19 ? 'Bajar' : 'Salir' }; } }
     if (o === 11) { const c = CHESTMAP[idx(x, y)]; if (c && !chestOpen(c)) { const d = dist(P.x, P.y, x * 16 + 8, y * 16 + 10); if (d < bd + 2) { bd = d; best = { k: 'chest', ref: c, label: 'Abrir' }; } } }
     if (o === 10) { const d = dist(P.x, P.y, x * 16 + 8, y * 16 + 10); if (d < 26) { bd = d; best = { k: 'fire', label: 'Descansar' }; } }
+    if ((o === 29 || o === 31) && BLDAT[idx(x, y)]) { const b = BLDAT[idx(x, y)], d = dist(P.x, P.y, x * 16 + 16, y * 16 + 10); if (d < 30) { bd = d; best = { k: o === 29 ? 'bld' : 'spot', ref: b, label: o === 29 ? BTYPES[b.k].act : 'Construir', px: x * 16 + 16, py: y * 16 - 14 }; } }
   }
   return best;
 }
 function interact(n) {
   if (n.k === 'npc') talk(n.ref);
+  else if (n.k === 'bld') useBuilding(n.ref.ti, n.ref.k);
+  else if (n.k === 'spot') openMenu('pueblo');
   else if (n.k === 'dun' && CO.on && CO.role === 'guest') { coopSend({ t: 'req', k: 'dun', z: n.ref.z }); toast('En cooperativo entra primero ' + CO.R.n + ' y tú lo sigues. Ya le avisé que quieres entrar a ' + DNAMES[n.ref.z]); }
   else if ((n.k === 'down' || n.k === 'up') && CO.on && CO.role === 'guest') { if (n.k === 'down' && !DUN.key) toast('La escalera está cerrada. Un monstruo de este piso tiene la llave'); else { coopSend({ t: 'req', k: n.k }); toast(n.k === 'down' ? 'Bajando con ' + CO.R.n + '...' : 'Le avisé a ' + CO.R.n + ' que quieres salir de la mazmorra'); } }
   else if (n.k === 'dun') {
@@ -341,8 +358,8 @@ function interact(n) {
   else if (n.k === 'up') dialog([{ n: DNAMES[DUN.z], t: 'Si sales, la mazmorra cambiará la próxima vez que entres.', o: [['Salir', () => exitDungeon()], ['Seguir aquí', null]] }]);
   else if (n.k === 'chest') {
     const c = n.ref; if (c.elite && DUN && DUN.elite) { toast('El guardián de la mazmorra protege este cofre'); return; }
-    if (c.dun) c.opened = true; else S.chests[c.id] = 1; S.gold += c.gold; c.items.forEach(id => addItem(id)); sfx('chest'); burst(c.x * 16 + 8, c.y * 16 + 4, '#ffcf4a', 20);
-    toast('Cofre: ' + c.gold + ' de oro, ' + c.items.map(id => ITEMS[id].n).join(', ')); if (!c.dun) saveGame();
+    if (c.dun) c.opened = true; else S.chests[c.id] = 1; S.gold += c.gold; c.items.forEach(id => addItem(id)); if (c.gear) giveGear(c.gear, true); sfx('chest'); burst(c.x * 16 + 8, c.y * 16 + 4, '#ffcf4a', 20);
+    toast('Cofre: ' + c.gold + ' de oro, ' + c.items.map(id => ITEMS[id].n).concat(c.gear ? [GEAR[c.gear].n] : []).join(', ')); if (!c.dun) saveGame();
   } else if (n.k === 'fire') {
     const ti = Math.max(0, TOWNMAP[idx(P.x / 16 | 0, P.y / 16 | 0)] - 1); S.spawn = ti;
     S.hp = maxHp(); saveGame(); sfx('heal'); burst(P.x, P.y - 8, '#ffcf4a', 16);
@@ -358,7 +375,7 @@ function updPlayer(dt) {
   if (P.roll > 0) { P.roll -= dt; vx = P.rvx; vy = P.rvy; if (rnd() < .5) parts.push({ x: P.x, y: P.y, vx: 0, vy: -8, life: .3, max: .3, col: '#e6dcc0', sz: 1, g: 0 }); }
   else {
     const slow = P.swing ? (WTYPES[P.swing.type].slow || .7) : 1;
-    vx = mx * 74 * slow; vy = my * 74 * slow;
+    const gs = 1 + gearStat('spd') / 100; vx = mx * 74 * slow * gs; vy = my * 74 * slow * gs;
     if (len > .15 && !P.swing) { P.ang = Math.atan2(my, mx); setDir(); }
   }
   P.moving = len > .15 && P.roll <= 0;
@@ -369,6 +386,8 @@ function updPlayer(dt) {
   if (P.swing) { P.swing.t += dt; if (P.swing.t >= P.swing.dur) P.swing = null; }
   if (input.roll && P.rollCd <= 0) { P.roll = .24; P.inv = Math.max(P.inv, .3); const a = len > .15 ? Math.atan2(my, mx) : P.ang; P.rvx = Math.cos(a) * 190; P.rvy = Math.sin(a) * 190; P.rollCd = .7; sfx('roll'); }
   input.roll = false;
+  P.rg = (P.rg || 0) + dt; if (P.rg >= 5) { P.rg = 0; const rg = gearStat('regen'); if (rg > 0 && S.hp < maxHp()) S.hp = Math.min(maxHp(), S.hp + rg); }
+  updTraps(dt);
   P.near = findNear();
   if (input.atk && P.near) { input.atk = false; input.atkHeld = false; interact(P.near); }
   else if ((input.atk || input.atkHeld) && P.cd <= 0 && P.roll <= 0) attack();
@@ -393,7 +412,7 @@ function updDrops(dt) {
     const dd = dist(d.x, d.y, P.x, P.y - 4);
     if (d.t > .5 && dd < 40 && !P.dead) { const a = Math.atan2(P.y - 4 - d.y, P.x - d.x); d.x += Math.cos(a) * 130 * dt; d.y += Math.sin(a) * 130 * dt; }
     if (d.t > .5 && dd < 8 && CO.on && CO.role === 'guest') { if (!d.req) { d.req = true; CO.pend[d.nid] = 1; coopSend({ t: 'pick', id: d.nid }); } continue; }
-    if (d.t > .5 && dd < 8) { d.got = true; if (d.kind === 'key') { if (DUN) DUN.key = true; sfx('chest'); toast('¡Tienes la llave! Busca la escalera para bajar', 'evo'); } else if (d.kind === 'gold') { S.gold += d.v; sfx('coin'); } else { addItem(d.id); sfx('item'); toast('Obtuviste: ' + ITEMS[d.id].n); } }
+    if (d.t > .5 && dd < 8) { d.got = true; if (d.kind === 'key') { if (DUN) DUN.key = true; sfx('chest'); toast('¡Tienes la llave! Busca la escalera para bajar', 'evo'); } else if (d.kind === 'gold') { S.gold += Math.round(d.v * (1 + gearStat('gold') / 100)); sfx('coin'); } else { addItem(d.id); sfx('item'); toast('Obtuviste: ' + ITEMS[d.id].n); } }
     if (d.t > 60) d.got = true;
   }
   drops = drops.filter(d => !d.got);
@@ -466,6 +485,7 @@ function talk(n) {
     else pages.push({ n: nm, t: 'Liberaste a ' + b.n + '. ' + (ti < 4 ? 'El camino hacia ' + TOWNS[ti + 1].n + ' está abierto.' : 'El camino al Santuario del Alba está abierto, al oeste.') });
     if (!S.relics[ti + 1]) pages.push({ n: nm, t: 'La reliquia de esta tierra, la ' + RELICS[ti].n + ', descansa en el piso ' + RELICS[ti].fl + ' de la mazmorra. Sin ella no podrás reencender la Llama.' });
     if (fragCount() >= 5 && relicCount() >= 5) pages.push({ n: nm, t: 'Tienes los cinco fragmentos y las cinco reliquias. Ve al Santuario del Alba y ponlas en el altar.' });
+    if (ti === 0 && !S.gotPlan) { S.gotPlan = 1; addItem('plano_fuente'); addItem('madera', 2); addItem('piedra', 3); pages.push({ n: nm, t: 'Los vecinos quieren levantar el pueblo otra vez. Toma este Plano de fuente, algo de madera y piedra. Con un poco de oro puedes construirla donde están las estacas: abre Menú, Construir.' }); }
     if (ti === 0 && giveMin('golem', true)) pages.push({ n: nm, t: 'Antes de que te vayas, toma este cristal de pacto. Dentro duerme Guijarro, un pequeño gólem de piedra que te seguirá y peleará a tu lado. Crece con cada batalla, puedes darle materiales y evolucionará a formas nuevas. Míralo en Menú, Espíritus.' });
     dialog(pages); return;
   }

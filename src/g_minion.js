@@ -53,7 +53,7 @@ const MELS = ['f', 'h', 'r', 'v', 'l'];
 let MIN = null;
 const mNeed = l => Math.floor(18 * Math.pow(l, 1.5));
 const curMin = () => S && S.mq >= 0 && S.minions[S.mq] ? S.minions[S.mq] : null;
-const mDmg = m => (5 + m.lvl * 1.8) * MT[MF[m.f].type].dmg * MMUL[MF[m.f].tier];
+const mDmg = m => (5 + m.lvl * 1.8) * MT[MF[m.f].type].dmg * MMUL[MF[m.f].tier] * (1 + gearStat('mdmg') / 100);
 const mShield = f => f.type === 'hada' && (f.el === 'l' || f.el === 'h' || f.tier === 2);
 function giveMin(ty, quiet) {
   if (!S || S.minions.some(m => MF[m.f] && MF[m.f].type === ty)) return false;
@@ -142,7 +142,7 @@ function updMinion(dt) {
   if (!PERF.eco && f.tier >= 1 && rnd() < dt * (f.tier * 4)) parts.push({ x: M.x + (rnd() - .5) * 8, y: M.y - (M.z || 0) - 6 - rnd() * 8, vx: 0, vy: -14, life: .5, max: .5, col: f.pal.g, sz: 1, g: 0 });
 }
 function minionHit(e, base, el, ang, kb, crit) {
-  if (e.hp <= 0 || e.dead) return;
+  if (e.hp <= 0 || e.dead || e.invul > 0) return;
   let d = base; if (el) { const a = e.aff[el] ?? .5; d *= a >= 2 ? 1.6 : a <= .25 ? .55 : 1; }
   d *= .9 + rnd() * .2; if (crit) d *= 1.7; d = Math.max(1, Math.round(d)); kb = (kb || 30) / (e.boss ? 7 : 1);
   const kx = Math.cos(ang) * kb, ky = Math.sin(ang) * kb;

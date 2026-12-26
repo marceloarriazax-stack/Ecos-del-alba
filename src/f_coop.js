@@ -162,10 +162,11 @@ function readState(m) {
 function snapshot() {
   const q = CO.R, near = (x, y, r) => DUN || !q || dist(x, y, q.x, q.y) < r;
   const en = enemies.filter(e => !e.dead && e.hp > 0 && near(e.x, e.y, 26 * 16)).slice(0, 40).map(e => [e.id, e.k, e.lvl, Math.round(e.x), Math.round(e.y), Math.ceil(e.hp), e.max, e.face, Math.round(e.z || 0), e.st, e.hurt > 0 ? 1 : 0, (e.elite ? 1 : 0) | (e.key ? 2 : 0) | (e.slow > 0 ? 4 : 0) | (e.burn > 0 ? 8 : 0) | (e.fly ? 16 : 0), e.r]);
-  const b = boss && boss.hp > 0 ? [boss.id, boss.b.id, Math.round(boss.x), Math.round(boss.y), Math.ceil(boss.hp), boss.max, boss.face, Math.round(boss.z || 0), boss.st, boss.hurt > 0 ? 1 : 0, Math.round((boss.wt || 0) * 100) / 100, boss.furia ? 1 : 0] : 0;
+  const b = boss && boss.hp > 0 ? [boss.id, boss.b.id, Math.round(boss.x), Math.round(boss.y), Math.ceil(boss.hp), boss.max, boss.face, Math.round(boss.z || 0), boss.st, boss.hurt > 0 ? 1 : 0, Math.round((boss.wt || 0) * 100) / 100, boss.furia ? 1 : 0, boss.phase || 1] : 0;
   const pr = projs.filter(p => near(p.x, p.y, 22 * 16)).slice(0, 90).map(p => [Math.round(p.x), Math.round(p.y), Math.round(p.vx), Math.round(p.vy), p.r, p.col, p.owner === 'e' ? 1 : 0]);
   const dr = drops.filter(d => !d.got && near(d.x, d.y, 26 * 16)).slice(0, 40).map(d => { if (!d.nid) d.nid = ++NID; return [d.nid, Math.round(d.x), Math.round(d.y), d.kind, d.kind === 'gold' ? d.v : d.kind === 'item' ? d.id : 0]; });
   const m = Object.assign(myState(), { t: 'ws', en, b, pr, dr, dz: DUN ? [DUN.z, DUN.fl, DUN.seed] : 0, dret: DUN ? DUN.ret : 0, key: DUN && DUN.key ? 1 : 0, el: DUN && DUN.elite ? 1 : 0, pb: Object.keys(S.bosses), tm: Math.round(S.time * 10) / 10 });
+  if (MARKS.length) m.mk = MARKS.filter(k => k.t > 0).map(k => [Math.round(k.x), Math.round(k.y), k.r, Math.round(k.t * 100) / 100, k.t0, k.col]);
   if (CO.fx.length) { m.fx = CO.fx.slice(0, 30); CO.fx = []; }
   if (CO.br.length) { m.br = CO.br; CO.br = []; }
   return m;
@@ -194,7 +195,7 @@ function onMsg(m) {
   if (CO.role === 'host') {
     if (t === 'hit') hostHit(m);
     else if (t === 'pick') hostPick(m);
-    else if (t === 'barrel') { const i = idx(m.x | 0, m.y | 0); if (inb(m.x | 0, m.y | 0) && O[i] === 21) breakBarrel(m.x | 0, m.y | 0); }
+    else if (t === 'barrel') { const i = idx(m.x | 0, m.y | 0); if (inb(m.x | 0, m.y | 0) && O[i] === 21) breakBarrel(m.x | 0, m.y | 0); else if (inb(m.x | 0, m.y | 0) && O[i] === 26) breakCrack(m.x | 0, m.y | 0); }
     else if (t === 'req') {
       if (m.k === 'down') { if (DUN && DUN.key && !P.dead) { DUN.fl++; DUN.key = false; startFloor(); } else coopSend({ t: 'msg', s: 'La escalera está cerrada. Un monstruo de este piso tiene la llave' }); }
       else if (m.k === 'up') toast(CO.R.n + ' quiere salir de la mazmorra. Usa la escalera de salida si estás de acuerdo');
@@ -212,7 +213,7 @@ function onMsg(m) {
 }
 function hostHit(m) {
   const e = m.b ? (boss && boss.id === m.id ? boss : null) : enemies.find(x => x.id === m.id);
-  if (!e || e.hp <= 0 || e.dead) return;
+  if (!e || e.hp <= 0 || e.dead || e.invul > 0) return;
   const d = Math.max(1, Math.min(99999, m.d | 0));
   e.hp -= d; e.hurt = .14; e.kx += clamp(+m.kx || 0, -400, 400); e.ky += clamp(+m.ky || 0, -400, 400);
   if (m.bu > 0) { e.burn = 2; e.burnD = +m.bu; e.burnT = .5; } if (m.sl) e.slow = 2;
@@ -228,7 +229,7 @@ function hostPick(m) {
 function guestGot(m) {
   delete CO.pend[m.id]; drops = drops.filter(d => d.nid !== m.id);
   if (m.k === 'key') { if (DUN) DUN.key = true; sfx('chest'); toast('¡Tienes la llave! Busca la escalera para bajar', 'evo'); }
-  else if (m.k === 'gold') { S.gold += Math.max(0, m.v | 0); sfx('coin'); }
+  else if (m.k === 'gold') { S.gold += Math.round(Math.max(0, m.v | 0) * (1 + gearStat('gold') / 100)); sfx('coin'); }
   else if (m.k === 'item' && ITEMS[m.it]) { addItem(m.it); sfx('item'); toast('Obtuviste: ' + ITEMS[m.it].n); }
 }
 function guestBoss(id) {
@@ -260,7 +261,7 @@ function applyWorld(m) {
       boss = mkBoss(bb, m.b[2], m.b[3]); boss.id = m.b[0]; boss.x = m.b[2]; boss.y = m.b[3];
       $('bossbar').classList.remove('hidden'); $('bossN').textContent = bb.n + ' · Nv ' + bb.lv; banner(bb.n, bb === FINALB ? 'El eco sin alba' : 'Guardián corrompido'); setMusic('jefe'); sfx('boom'); shake = .4;
     }
-    if (boss) { boss.tx = m.b[2]; boss.ty = m.b[3]; boss.hp = m.b[4]; boss.max = m.b[5]; boss.face = m.b[6]; boss.z = m.b[7]; boss.st = m.b[8]; if (m.b[9]) boss.hurt = Math.max(boss.hurt, .12); boss.wt = m.b[10]; if (m.b[11] && !boss.furia) { boss.furia = true; banner(boss.b.n, '¡Furia!'); } }
+    if (boss) { boss.tx = m.b[2]; boss.ty = m.b[3]; boss.hp = m.b[4]; boss.max = m.b[5]; boss.face = m.b[6]; boss.z = m.b[7]; boss.st = m.b[8]; if (m.b[9]) boss.hurt = Math.max(boss.hurt, .12); boss.wt = m.b[10]; if (m.b[11] && !boss.furia) { boss.furia = true; banner(boss.b.n, '¡Furia!'); } const ph = m.b[12] || 1; if (ph > (boss.phase || 1)) { banner(boss.b.n, ph === 2 ? 'Segunda fase' : 'Última fase'); shake = .5; $('bossN').textContent = boss.b.n + ' · Nv ' + boss.b.lv + ' · Fase ' + ph; } boss.phase = ph; }
   } else if (boss) { boss = null; $('bossbar').classList.add('hidden'); setMusic(DUN ? 'mazmorra' : ZONES[ZK[Math.max(0, curZone)]] ? ZONES[ZK[Math.max(0, curZone)]].mus : 'pueblo'); }
   // proyectiles: los míos quedan, los del anfitrión se reemplazan
   projs = projs.filter(p => p.owner === 'p').concat((m.pr || []).map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4], col: a[5], owner: a[6] ? 'e' : 'x', life: .4, dmg: 0 })));
@@ -272,7 +273,8 @@ function applyWorld(m) {
     return d;
   });
   for (const [x, y, txt, col] of m.fx || []) _num(x, y, String(txt).slice(0, 8), col);
-  for (const [x, y] of m.br || []) if (inb(x, y) && O[idx(x, y)] === 21) { O[idx(x, y)] = 0; burst(x * 16 + 8, y * 16 + 8, '#a06a34', 14, 70); }
+  for (const [x, y] of m.br || []) if (inb(x, y) && (O[idx(x, y)] === 21 || O[idx(x, y)] === 26)) { const cr = O[idx(x, y)] === 26; O[idx(x, y)] = 0; burst(x * 16 + 8, y * 16 + 8, cr ? '#8a7a6c' : '#a06a34', 14, 70); if (cr) toast('¡Se abrió una sala secreta!', 'evo'); }
+  MARKS = (m.mk || []).map(a => ({ x: a[0], y: a[1], r: a[2], t: a[3], t0: a[4], col: a[5], done: false }));
 }
 // ---------- cada cuadro ----------
 function coopFrame(dt) {
