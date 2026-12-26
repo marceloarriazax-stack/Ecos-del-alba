@@ -748,6 +748,10 @@ const input = { mx: 0, my: 0, atk: false, atkHeld: false, roll: false, pot: fals
 const HERO1 = { skin: '#f2c39b', hair: '#6b3b22', shirt: '#2f8f8a', acc: '#ff8a3d', belt: '#5a3a22', pants: '#3b4a6b', boots: '#5a3a22', spike: 1, cape: '#9b3e2c' };
 const CHESTMAP = {};
 let EID = 0, NID = 0, TG = null;
+// ======= pueblos: zona segura =======
+// distancia (en baldosas) al borde del pueblo más cercano; negativa = dentro del pueblo
+function townD(x, y) { if (y >= WH * 16) return 99; let b = 99; for (const t of TOWNS) { const d = Math.hypot(x / 16 - t.x - .5, (y / 16 - t.y - .5) * 1.15) - 13; if (d < b) b = d; } return b; }
+const safeAt = (x, y) => townD(x, y) < .3;
 const chestOpen = c => c.dun ? c.opened : !!(S && S.chests[c.id]);
 
 const maxHp = () => 60 + (S.lvl - 1) * 12;
@@ -848,7 +852,7 @@ function damageEnemy(e, d, col) { if (e.hp <= 0) return; e.hp -= d; num(e.x, e.y
 function updEnemy(e, dt) {
   commonStatus(e, dt); if (e.hp <= 0) return; TG = tgFor(e);
   const sf = e.slow > 0 ? .45 : 1, dx = TG.x - e.x, dy = TG.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
-  const aggro = d < 155 && !TG.dead; let mvx = 0, mvy = 0; const sp = e.d.spd * sf, ai = e.d.ai;
+  e.calm = (e.calm || 0) - dt; const aggro = d < 155 && !TG.dead && e.calm <= 0 && !safeAt(TG.x, TG.y); let mvx = 0, mvy = 0; const sp = e.d.spd * sf, ai = e.d.ai;
   if (ai === 'hop') {
     const ph = e.t % 1.1;
     if (ph < .45) { e.z = Math.sin(ph / .45 * Math.PI) * 5; let vx, vy; if (aggro) { vx = ux; vy = uy; } else[vx, vy] = wander(e, dt); mvx = vx * sp * 2.2; mvy = vy * sp * 2.2; } else e.z = 0;
@@ -872,7 +876,14 @@ function updEnemy(e, dt) {
   }
   e.hitWall = false;
   e.kx *= Math.pow(.002, dt); e.ky *= Math.pow(.002, dt);
-  const still = e.st === 'wind' || e.st === 'lwind', vx = (still ? 0 : mvx) + e.kx, vy = (still ? 0 : mvy) + e.ky;
+  const still = e.st === 'wind' || e.st === 'lwind'; let vx = (still ? 0 : mvx) + e.kx, vy = (still ? 0 : mvy) + e.ky;
+  if (!e.dun) { const d0 = townD(e.x, e.y), d1 = townD(e.x + vx * dt, e.y + vy * dt); if (d1 < 1.2 && d1 < d0) {
+    // el pueblo es zona segura: se detiene en el borde y se da vuelta
+    let tw = TOWNS[0], bd = 1e9; for (const t of TOWNS) { const dd = Math.hypot(e.x / 16 - t.x, e.y / 16 - t.y); if (dd < bd) { bd = dd; tw = t; } }
+    const a = Math.atan2(e.y / 16 - tw.y, e.x / 16 - tw.x) + (rnd() - .5) * .8; e.wx = Math.cos(a); e.wy = Math.sin(a); e.wt = 1.6 + rnd(); e.calm = 2.2; e.kx = e.ky = 0;
+    if (e.st === 'lunge' || e.st === 'dash' || e.st === 'lwind' || e.st === 'wind') { e.st = 'idle'; e.cd = 1.5; }
+    vx = 0; vy = 0; if (Math.abs(e.wx) > .1) e.face = e.wx < 0 ? -1 : 1;
+  } }
   if (e.fly) { e.x = clamp(e.x + vx * dt, 40, MW * 16 - 40); e.y = clamp(e.y + vy * dt, 40, MH * 16 - 40); } else moveE(e, vx * dt, vy * dt, Math.min(6, e.r * .7));
   if (Math.abs(mvx) > 1) e.face = mvx < 0 ? -1 : 1;
   for (const q of tgList()) if (dist(q.x, q.y, e.x, e.y) < e.r + 6 && (e.z || 0) < 4) hurtTG(e.atk, e.x, e.y, q);
@@ -1109,6 +1120,7 @@ function updProjs(dt) {
     p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
     if (solidT(Math.floor(p.x / 16), Math.floor((p.y + 6) / 16)) && G[idx(Math.floor(p.x / 16), Math.floor((p.y + 6) / 16))] !== 4 && G[idx(Math.floor(p.x / 16), Math.floor((p.y + 6) / 16))] !== 12) { p.life = 0; burst(p.x, p.y, p.col, 4, 30); continue; }
     if (p.owner === 'x') continue;
+    if (p.owner === 'e' && !DUN && safeAt(p.x, p.y)) { p.life = 0; burst(p.x, p.y, '#fff1b8', 5, 30); continue; }
     if (p.owner === 'e') { if (CO.on && CO.role === 'guest') continue; if (!P.dead && P.inv <= 0 && dist(p.x, p.y, P.x, P.y - 6) < p.r + 5) { hurtPlayer(p.dmg, p.x - p.vx, p.y - p.vy); p.life = 0; } else { const q = coopR(); if (q && dist(p.x, p.y, q.x, q.y - 6) < p.r + 5 && coopHurtR(p.dmg, p.x - p.vx, p.y - p.vy)) p.life = 0; } }
     else { const all = boss ? enemies.concat([boss]) : enemies; for (const e of all) if (e.hp > 0 && dist(p.x, p.y, e.x, e.y - e.r * .8 - (e.z || 0)) < p.r + e.r) { if (p.mi) { if (p.hit && p.hit.includes(e)) continue; minionHit(e, p.dmg, p.el, Math.atan2(p.vy, p.vx), p.kb); if (p.pierce) { (p.hit = p.hit || []).push(e); continue; } p.life = 0; break; } hitEnemy(e, p.w, Math.atan2(p.vy, p.vx)); p.life = 0; break; } if (rnd() < .6) parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: .25, max: .25, col: p.col, sz: 1, g: 0 }); }
   }
@@ -1572,7 +1584,7 @@ const CO = { RM: null, on: false, role: null, st: 'idle', err: '', peer: null, c
 try { CO.name = localStorage.getItem('ecosAlba_name') || ''; } catch (e) { }
 const coopR = () => CO.on && CO.role === 'host' && CO.R ? CO.R : null;
 function coopName() { return (CO.name || '').trim().slice(0, 12) || (CO.role === 'host' ? 'Jugador 1' : 'Jugador 2'); }
-function tgFor(e) { if (e.tUntil > T && e.tBy && e.tBy === MIN && MIN) return MIN; const q = coopR(); if (!q || q.dead) return P; if (P.dead) return q; return dist(e.x, e.y, q.x, q.y) < dist(e.x, e.y, P.x, P.y) ? q : P; }
+function tgFor(e) { if (e.tUntil > T && e.tBy && e.tBy === MIN && MIN && !safeAt(MIN.x, MIN.y)) return MIN; const q = coopR(); if (!q || q.dead) return P; if (P.dead) return q; if (!e.dun) { const sp = safeAt(P.x, P.y), sq = safeAt(q.x, q.y); if (sp && !sq) return q; if (sq && !sp) return P; } return dist(e.x, e.y, q.x, q.y) < dist(e.x, e.y, P.x, P.y) ? q : P; }
 function tgList() { const q = coopR(); return q && !q.dead ? [P, q] : [P]; }
 function hurtTG(dmg, fx, fy, q) { q = q || TG; if (q === P) hurtPlayer(dmg, fx, fy); else coopHurtR(dmg, fx, fy); }
 function coopHurtR(dmg, fx, fy) {

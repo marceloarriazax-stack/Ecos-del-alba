@@ -8,7 +8,7 @@ const CO = { RM: null, on: false, role: null, st: 'idle', err: '', peer: null, c
 try { CO.name = localStorage.getItem('ecosAlba_name') || ''; } catch (e) { }
 const coopR = () => CO.on && CO.role === 'host' && CO.R ? CO.R : null;
 function coopName() { return (CO.name || '').trim().slice(0, 12) || (CO.role === 'host' ? 'Jugador 1' : 'Jugador 2'); }
-function tgFor(e) { if (e.tUntil > T && e.tBy && e.tBy === MIN && MIN) return MIN; const q = coopR(); if (!q || q.dead) return P; if (P.dead) return q; return dist(e.x, e.y, q.x, q.y) < dist(e.x, e.y, P.x, P.y) ? q : P; }
+function tgFor(e) { if (e.tUntil > T && e.tBy && e.tBy === MIN && MIN && !safeAt(MIN.x, MIN.y)) return MIN; const q = coopR(); if (!q || q.dead) return P; if (P.dead) return q; if (!e.dun) { const sp = safeAt(P.x, P.y), sq = safeAt(q.x, q.y); if (sp && !sq) return q; if (sq && !sp) return P; } return dist(e.x, e.y, q.x, q.y) < dist(e.x, e.y, P.x, P.y) ? q : P; }
 function tgList() { const q = coopR(); return q && !q.dead ? [P, q] : [P]; }
 function hurtTG(dmg, fx, fy, q) { q = q || TG; if (q === P) hurtPlayer(dmg, fx, fy); else coopHurtR(dmg, fx, fy); }
 function coopHurtR(dmg, fx, fy) {
