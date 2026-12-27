@@ -85,12 +85,12 @@ function render() {
   if (P.near && !paused) { const n = P.near; let x, y; if (n.k === 'npc') { x = n.ref.x; y = n.ref.y - 24; } else if (n.k === 'chest') { x = n.ref.x * 16 + 8; y = n.ref.y * 16 - 4; } else if (n.k === 'dun') { x = n.ref.x * 16 + 8; y = n.ref.y * 16 - 22; } else if (n.k === 'down' || n.k === 'up') { x = P.x; y = P.y - 28; } else if (n.px) { x = n.px; y = n.py; } else { x = CX * 16 + 8; y = CY * 16 - 8; } const b = Math.round(Math.sin(T * 6)); R(x - 3, y - 7 + b, 7, 9, '#1a1410'); R(x - 2, y - 6 + b, 5, 7, '#ffcf4a'); R(x, y - 5 + b, 1, 3, '#1a1410'); R(x, y - 1 + b, 1, 1, '#1a1410'); }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawAmbient();
-  drawLight(cx, cy); drawGrade(); drawFlash();
+  drawLight(cx, cy); drawWeather(); drawGrade(); drawFlash();
 }
 function drawEnt(e) {
   if (e === P || (CO.R && e === CO.R)) { drawPlayer(e); return; }
   if (e.isMin) { drawMinionEnt(e); return; }
-  if (e.npc) { pell(e.x, e.y, 4, 1, 'rgba(0,0,0,.28)'); if (PERF.eco) hum(e.x, e.y, e.dir, e.fr, e.pal, false, { noShadow: 1 }); else outlined(e.x, e.y, 40, () => hum(e.x, e.y, e.dir, e.fr, e.pal, false)); return; }
+  if (e.npc) { pell(e.x, e.y, 4, 1, 'rgba(0,0,0,.28)'); if (PERF.eco) hum(e.x, e.y, e.dir, e.fr, e.pal, false, { noShadow: 1 }); else outlined(e.x, e.y, 40, () => hum(e.x, e.y, e.dir, e.fr, e.pal, false)); questMark(e); return; }
   if (e.boss) { if (e.phase >= 2) { ctx.globalAlpha = .18 + Math.sin(T * 6) * .07 + (e.st === 'phase' ? .25 : 0); pell(e.x, e.y - e.r - (e.z || 0), e.r + 6 + e.phase * 3, e.r + 4 + e.phase * 2, e.phase >= 3 ? '#ff3a2a' : e.b.col); ctx.globalAlpha = 1; } pell(e.x, e.y, e.r, 3, 'rgba(0,0,0,.32)'); outlined(e.x, e.y, 128, () => drawBoss(e), e.st === 'charge' && e.wt > 0 && (T * 12 | 0) % 2 ? .7 : 1); return; }
   const sz = e.elite || e.k === 'yeti' || e.k === 'golem' || e.k === 'armadura' ? 64 : 44;
   pell(e.x, e.y, Math.max(3, e.r - 1), 1, 'rgba(0,0,0,.28)');
@@ -143,7 +143,7 @@ function drawPlayer(Q = P) {
   // bufanda al viento
   ctx.globalAlpha = 1;
   if (Q.swing) drawSwing(Q.swing, x, y - 7, w);
-  if (Q === P) drawCombatHero(x, y);
+  if (Q === P) { drawCombatHero(x, y); if (P.fish) drawFish(x, y); }
   if (Q === P && P.shield > 0) { ctx.globalAlpha = .25 + Math.sin(T * 10) * .08; pell(x, y - 9, 9, 11, '#fff1b8'); ctx.globalAlpha = 1; }
 }
 function drawSwing(sw, cx, cy, w = W()) {
@@ -256,14 +256,14 @@ function dayState() {
 function drawLight(cx, cy) {
   const vw = view.w, vh = view.h, ds = dayState();
   let a = ds.a, col = ds.c;
-  if (curZone === 4) { a = .72; col = '#06030e'; } else if (curZone === 6) { a = .8; col = '#0a0604'; }
+  if (curZone === 4) { a = .72; col = '#06030e'; } else if (curZone === 6) { a = DUN && DUN.spec === 'oscuro' ? .96 : .8; col = '#0a0604'; }
   if (!started) a = 0;
   if (a > 0) {
     if (!darkC || darkC.width !== vw || darkC.height !== vh) { darkC = mk(vw, vh); dctx = darkC.getContext('2d'); }
     dctx.globalCompositeOperation = 'source-over'; dctx.clearRect(0, 0, vw, vh); dctx.globalAlpha = a; dctx.fillStyle = col; dctx.fillRect(0, 0, vw, vh); dctx.globalAlpha = 1;
     dctx.globalCompositeOperation = 'destination-out';
     const hole = (x, y, r) => { if (x < -r || y < -r || x > vw + r || y > vh + r) return; dctx.drawImage(LSPR, x - r, y - r, r * 2, r * 2); };
-    hole(P.x - cx, P.y - 8 - cy, (curZone === 6 ? 95 : curZone === 4 ? 115 : 70) + Math.sin(T * 4) * 2);
+    hole(P.x - cx, P.y - 8 - cy, (curZone === 6 ? (DUN && DUN.spec === 'oscuro' ? 46 : 95) : curZone === 4 ? 115 : 70) + Math.sin(T * 4) * 2);
     if (CO.on && CO.R) hole(CO.R.x - cx, CO.R.y - 8 - cy, (curZone === 6 ? 80 : 60) + Math.sin(T * 4 + 1) * 2);
     for (const [x, y, r] of LIGHTS) hole(x - cx, y - cy, r);
     if (curZone === 4) { const tx0 = Math.floor(cx / 16), ty0 = Math.floor(cy / 16); for (let ty = ty0; ty <= ty0 + vh / 16 + 1; ty++) for (let tx = tx0; tx <= tx0 + vw / 16 + 1; tx++) { if (!inb(tx, ty)) continue; const i = idx(tx, ty); if (O[i] === 15) hole(tx * 16 + 8 - cx, ty * 16 + 4 - cy, 34); else if (G[i] === 12 && (tx + ty) % 3 === 0) hole(tx * 16 + 8 - cx, ty * 16 + 8 - cy, 30); } }

@@ -121,7 +121,7 @@ $('dlg').addEventListener('click', advDialog);
 // ================= menú =================
 let menuOpen = false, mTab = 'armas', menuW = 0, treeType = 'espada', menuNode = null, delArm = false;
 function updPause() { paused = !started || menuOpen || dlgOpen; }
-function tabs() { const t = [['armas', 'Armas'], ['arbol', 'Árbol'], ['equipo', 'Equipo'], ['esp', 'Espíritus'], ['bolsa', 'Bolsa'], ['heroe', 'Héroe'], ['mapa', 'Mapa']]; const th = townHere(); if (th >= 0) { t.push(['pueblo', 'Construir']); if (built(th, 'taller')) t.push(['forja', 'Forja']); } if (curZone === 0) t.push(['tienda', 'Tienda']); t.push(['coop', 'Cooperativo'], ['ajustes', 'Ajustes']); return t; }
+function tabs() { const t = [['armas', 'Armas'], ['arbol', 'Árbol'], ['equipo', 'Equipo'], ['esp', 'Espíritus'], ['bolsa', 'Bolsa'], ['heroe', 'Héroe'], ['mapa', 'Mapa']]; const th = townHere(); if (th >= 0) { t.push(['pueblo', 'Construir']); if (built(th, 'taller')) t.push(['forja', 'Forja']); } if (curZone === 0) t.push(['tienda', 'Tienda']); for (const x of XTABS) if (!x.when || x.when()) t.push([x.k, x.n]); t.push(['coop', 'Cooperativo'], ['ajustes', 'Ajustes']); return t; }
 function openMenu(tab) {
   if (!started || P.dead) return; menuOpen = true; input.atkHeld = false; if (tab) mTab = tab; if ((mTab === 'tienda' && curZone !== 0) || ((mTab === 'pueblo' || mTab === 'forja') && townHere() < 0)) mTab = 'armas';
   menuW = clamp(menuW, 0, S.weapons.length - 1); if (tab === 'arbol' || !menuNode) { treeType = node(S.weapons[menuW]).type; menuNode = S.weapons[menuW].id; }
@@ -178,7 +178,7 @@ function tabBolsa() {
   const ks = Object.keys(S.inv), rel = RELICS.map((r, i) => S.relics[i + 1] ? `<div class="mat"><span><span class="dot" style="background:#ffe14a"></span>${esc(r.n)}<br><span class="mut">${esc(r.d)}</span></span></div>` : '').join('');
   const relH = `<h3>Objetos clave · ${relicCount()} de 5</h3>${rel ? `<div class="mats">${rel}</div>` : '<p class="mut">Aún no tienes reliquias. Hay una escondida en cada mazmorra.</p>'}`;
   if (!ks.length) return '<h2>Bolsa</h2><p class="mut">Tu bolsa está vacía.</p>' + relH;
-  return relH + `<h2 style="margin-top:12px">Bolsa</h2><div class="mats">${ks.map(k => { const it = ITEMS[k]; return `<div class="mat"><span><span class="dot" style="background:${it.mat ? matCol(it.mat) : '#ff8a7a'}"></span>${esc(it.n)} ×${S.inv[k]}<br><span class="mut">${it.mat ? 'Material: ' + matDesc(it.mat) : esc(it.d)}</span></span>${it.heal || it.repair ? `<button class="btn" data-a="use:${k}">${it.repair ? 'Reparar arma' : 'Usar'}</button>` : ''}</div>`; }).join('')}</div>`;
+  return relH + `<h2 style="margin-top:12px">Bolsa</h2><div class="mats">${ks.map(k => { const it = ITEMS[k]; return `<div class="mat"><span><span class="dot" style="background:${it.mat ? matCol(it.mat) : '#ff8a7a'}"></span>${esc(it.n)} ×${S.inv[k]}<br><span class="mut">${it.mat ? 'Material: ' + matDesc(it.mat) : esc(it.d)}</span></span>${it.heal || it.repair ? `<button class="btn" data-a="use:${k}">${it.repair ? 'Reparar arma' : 'Usar'}</button>` : ''}${it.sell && curZone === 0 ? `<button class="btn sec" data-a="sell:${k}">Vender ${it.sell}</button>` : ''}</div>`; }).join('')}</div>`;
 }
 function tabHeroe() {
   const t = Math.floor(S.time), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60;
@@ -215,7 +215,7 @@ function tabAjustes() {
 }
 function renderMenu() {
   $('tabs').innerHTML = tabs().map(([k, n]) => `<button class="${k === mTab ? 'on' : ''}" data-a="tab:${k}">${n}</button>`).join('');
-  const f = { armas: tabArmas, arbol: tabArbol, bolsa: tabBolsa, heroe: tabHeroe, mapa: tabMapa, tienda: tabTienda, coop: tabCoop, esp: tabEsp, equipo: tabEquipo, pueblo: tabPueblo, forja: tabForja, ajustes: tabAjustes }[mTab] || tabArmas;
+  const f = { armas: tabArmas, arbol: tabArbol, bolsa: tabBolsa, heroe: tabHeroe, mapa: tabMapa, tienda: tabTienda, coop: tabCoop, esp: tabEsp, equipo: tabEquipo, pueblo: tabPueblo, forja: tabForja, ajustes: tabAjustes }[mTab] || (XTABS.find(x => x.k === mTab) || {}).f || tabArmas;
   const body = $('mBody'), st = body.scrollTop, tw = body.querySelector('.treewrap'), tsl = tw ? tw.scrollLeft : 0, tst = tw ? tw.scrollTop : 0;
   body.innerHTML = f(); body.scrollTop = st; const tw2 = body.querySelector('.treewrap'); if (tw2) { tw2.scrollLeft = tsl; tw2.scrollTop = tst; }
   if (mTab === 'mapa') drawBigMap();
@@ -243,6 +243,7 @@ function menuAct(a) {
   else if (k === 'coop') coopAct(v);
   else if (k === 'install') doInstall();
   else if (k === 'fire') { closeMenu(); goToFire(); return; }
+  else if (XACTS[k]) XACTS[k](v);
   else if (SYSACTS.includes(k)) sysAct(k, v);
   else if (k[0] === 'm' && ['msel', 'mlead', 'mfeed', 'mnode', 'mevo'].includes(k)) espAct(k, v);
   else if (k === 'del') delArm = true;
@@ -277,7 +278,7 @@ function sanitize(d) {
   if (!Array.isArray(s.minions)) s.minions = []; s.minions = s.minions.filter(m => m && MF[m.f]).map(m => ({ f: m.f, lvl: clamp(m.lvl | 0 || 1, 1, MLVLMAX), xp: Math.max(0, +m.xp || 0) })); if (!s.mseen || typeof s.mseen !== 'object') s.mseen = {}; s.mq = s.minions.length ? clamp(s.mq | 0, 0, s.minions.length - 1) : -1;
   const rg = inb(s.x / 16 | 0, s.y / 16 | 0) && s.y < WH * 16 ? cellReg(s.x / 16 | 0, s.y / 16 | 0) : -1, okReg = rg === 0 || (rg > 0 && s.bosses[BOSSES[rg - 1].id]);
   if (!okReg || !inb(s.x / 16 | 0, s.y / 16 | 0) || s.y >= WH * 16 || solidT(s.x / 16 | 0, s.y / 16 | 0)) { const t = TOWNS[s.spawn]; s.x = t.x * 16 + 8; s.y = (t.y + 2) * 16 + 8; }
-  if (false) { s.x = CX * 16 + 8; s.y = (CY + 2) * 16 + 8; }
+  XSAN.forEach(f => f(s));
   return s;
 }
 
@@ -348,7 +349,7 @@ function frame(ts) {
   }
   if (CO.on) coopFrame(dt);
   if (started && !paused) {
-    zoneCheck(); updNpcs(dt);
+    zoneCheck(); updNpcs(dt); weatherTick(rdt);
     expT -= dt; if (expT <= 0) { expT = .5; explore(); }
     saveT += dt; if (saveT > 60) { saveT = 0; saveGame(); }
   }
@@ -370,7 +371,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sav
 // ================= inicio =================
 function beginPlay(save) {
   auInit();
-  S = save || newSave(); DUN = null; P.x = S.x; P.y = S.y; P.dead = false; P.inv = 1; S.hp = clamp(S.hp, 1, maxHp());
+  S = save || newSave(); XSAN.forEach(f => f(S)); DUN = null; P.x = S.x; P.y = S.y; P.dead = false; P.inv = 1; S.hp = clamp(S.hp, 1, maxHp());
   applyGates(); applyFog(); explore(); started = true; curZone = -1; enemies = []; projs = []; drops = []; boss = null; MIN = null; MARKS = []; applyBuilds(); applyGearLook(); unstick();
   BOSSES.forEach((b, k) => { if (MBOSS[k] && S.bosses[b.id] && giveMin(MBOSS[k], true)) setTimeout(() => toast(MF[MBOSS[k] + '0'].n + ' se unió a ti por vencer a ' + b.n + '. Míralo en Menú, Espíritus', 'evo'), 1500 + k * 600); });
   $('title').classList.add('hidden'); $('hud').classList.remove('hidden'); if (touchUI) $('touch').classList.remove('hidden');
@@ -401,7 +402,7 @@ function boot(hd) {
   try { const a = JSON.parse(localStorage.getItem('ecosAlba_audio') || 'null'); if (a) { AU.music = a.m !== false; AU.sfx = a.s !== false; } } catch (e) { }
   try { const pf = JSON.parse(localStorage.getItem('ecosAlba_perf') || 'null'); if (pf) { PERF.eco = !!pf.eco; CTL.rep = !!pf.rep; } } catch (e) { }
   genWorld(); CHESTS.forEach(c => CHESTMAP[idx(c.x, c.y)] = c); findBuildSpots(); applyBuilds();
-  genTiles(); genFringes(); genObjSprites(); genExtraSprites(); genSysSprites(); genLightSprites(); genMap(); initNpcs(); resize();
+  genTiles(); genFringes(); genObjSprites(); genExtraSprites(); genSysSprites(); genLightSprites(); genMap(); initNpcs(); addNeighbors(); resize();
   const hot = hd && hd.save ? sanitize(hd.save) : null, ls = sanitize(readSave()), sv = hot || ls;
   const tc = $('tCont'); if (!sv) tc.classList.add('hidden'); else tc.textContent = 'Continuar (Nv ' + sv.lvl + ')';
   $('tNew').onclick = () => { if (sv && !$('tNew').dataset.sure) { $('tNew').dataset.sure = 1; $('tNew').textContent = 'Toca otra vez: se borra tu partida'; return; } beginPlay(null); };

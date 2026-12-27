@@ -113,8 +113,8 @@ function commonStatus(e, dt) {
 function damageEnemy(e, d, col) { if (e.hp <= 0) return; e.hp -= d; num(e.x, e.y - e.r * 2 - 6, String(d), col); if (e.hp <= 0) killEnemy(e); }
 function updEnemy(e, dt) {
   commonStatus(e, dt); if (e.hp <= 0) return; if (e.stun > 0) { e.stun -= dt; e.z = 0; e.st = 'idle'; e.kx *= Math.pow(.002, dt); e.ky *= Math.pow(.002, dt); moveE(e, e.kx * dt, e.ky * dt, Math.min(6, e.r * .7)); return; } TG = tgFor(e);
-  const sf = e.slow > 0 ? .45 : 1, dx = TG.x - e.x, dy = TG.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
-  e.calm = (e.calm || 0) - dt; const aggro = d < 155 && !TG.dead && e.calm <= 0 && !safeAt(TG.x, TG.y); let mvx = 0, mvy = 0; const sp = e.d.spd * sf, ai = e.d.ai;
+  const sf = (e.slow > 0 ? .45 : 1) * wxSpd(e), dx = TG.x - e.x, dy = TG.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+  e.calm = (e.calm || 0) - dt; const aggro = d < aggroR() && !TG.dead && e.calm <= 0 && !safeAt(TG.x, TG.y); let mvx = 0, mvy = 0; const sp = e.d.spd * sf, ai = e.d.ai;
   if (ai === 'hop') {
     const ph = e.t % 1.1;
     if (ph < .45) { e.z = Math.sin(ph / .45 * Math.PI) * 5; let vx, vy; if (aggro) { vx = ux; vy = uy; } else[vx, vy] = wander(e, dt); mvx = vx * sp * 2.2; mvy = vy * sp * 2.2; } else e.z = 0;
@@ -218,14 +218,14 @@ function killEnemy(e) {
   if (e.dead) return; e.dead = true; e.hp = 0;
   burst(e.x, e.y - e.r, e.boss ? e.b.col : '#ffffff', e.boss ? 60 : 12, e.boss ? 120 : 60); ringFx(e.x, e.y - e.r, e.boss ? e.b.col : '#ffffff', e.boss ? 60 : e.r + 12, e.boss ? .6 : .25); if (e.boss) { FLASH = .8; hitStop(.25); }
   sfx(e.boss ? 'bossdie' : 'die');
-  const xp = e.boss ? e.lvl * 45 : Math.round(e.d.xp * (1 + .25 * (e.lvl - 1)) * (e.elite ? 4 : 1));
-  addXP(xp); addWXP(W(), Math.round(xp * .8)); addMXP(Math.round(xp * .6)); S.kills++; if (CO.on && CO.role === 'host') coopSend({ t: 'kill', xp });
+  const xp = e.boss ? e.lvl * 45 : Math.round(e.d.xp * (1 + .25 * (e.lvl - 1)) * (e.elite ? 4 : 1) * xpMul());
+  addXP(xp); addWXP(W(), Math.round(xp * .8)); addMXP(Math.round(xp * .6)); S.kills++; if (!e.boss) questKill(e.k); if (CO.on && CO.role === 'host') coopSend({ t: 'kill', xp, k: e.boss ? '' : e.k });
   if (e.boss) { bossDefeated(e); return; }
   if (e.key) { drops.push({ x: e.x, y: e.y, kind: 'key', t: 0, z: 0, vz: 90 }); }
   if (e.ow) championLoot(e);
   if (e.elite && DUN) { DUN.elite = false; toast('¡Venciste al guardián de la mazmorra! El cofre del tesoro ya se puede abrir', 'evo'); }
-  const g = Math.round(ri(e.d.g[0], e.d.g[1]) * (1 + e.lvl * .08) * (e.elite ? 6 : 1)); if (g > 0 && (rnd() < .7 || e.elite)) drops.push({ x: e.x, y: e.y, kind: 'gold', v: g, t: 0, z: 0, vz: 60 });
-  for (const [id, ch] of e.d.dr) if (rnd() < ch * (e.elite ? 4 : .45)) { drops.push({ x: e.x + (rnd() - .5) * 8, y: e.y + (rnd() - .5) * 6, kind: 'item', id, t: 0, z: 0, vz: 70 }); break; }
+  const g = Math.round(ri(e.d.g[0], e.d.g[1]) * (1 + e.lvl * .08) * (e.elite ? 6 : 1) * goldMul()); if (g > 0 && (rnd() < .7 || e.elite)) drops.push({ x: e.x, y: e.y, kind: 'gold', v: g, t: 0, z: 0, vz: 60 });
+  for (const [id, ch] of e.d.dr) if (rnd() < ch * (e.elite ? 4 : .45) * dropMul()) { drops.push({ x: e.x + (rnd() - .5) * 8, y: e.y + (rnd() - .5) * 6, kind: 'item', id, t: 0, z: 0, vz: 70 }); break; }
 }
 function bossDefeated(e) {
   const b = e.b; if (CO.on && CO.role === 'host') { coopSend({ t: 'boss', id: b.id }); CO.pb[b.id] = 1; } S.bosses[b.id] = 1; boss = null; $('bossbar').classList.add('hidden');
@@ -316,7 +316,7 @@ function wearW(w) {
 function hitEnemy(e, w, ang, mult = 1, noFx = false, fc = false, kbm = 1, big = 0) {
   if (e.hp <= 0 || e.invul > 0) return;
   const wt = WTYPES[node(w).type]; let d = (fuerza() + w.s.atq) * wt.mul;
-  for (const k of ELS) { const a = e.aff[k] ?? .5; d += w.s[k] * a * .6 * wt.mul; }
+  for (const k of ELS) { const a = e.aff[k] ?? .5; d += w.s[k] * a * .6 * wt.mul * wElem(k); }
   d *= (.9 + rnd() * .2) * mult * (w.dur <= 0 ? .3 : 1) * (1 + gearStat('atk') / 100); const crit = fc || rnd() < (wt.crit || .08) + gearStat('crit') / 100; if (crit) d *= 1.6; d = Math.max(1, Math.round(d));
   const dom = domEl(w), weak = dom && (e.aff[dom] ?? .5) >= 2;
   e.hp -= d; e.hurt = .14; if (wt.stun) e.slow = Math.max(e.slow, 1); if (wt.leech && !noFx) S.hp = Math.min(maxHp(), S.hp + Math.max(1, Math.round(d * wt.leech)));
@@ -351,9 +351,11 @@ function findNear() {
     if (o === 10) { const d = dist(P.x, P.y, x * 16 + 8, y * 16 + 10); if (d < 26) { bd = d; best = { k: 'fire', label: 'Descansar' }; } }
     if ((o === 29 || o === 31) && BLDAT[idx(x, y)]) { const b = BLDAT[idx(x, y)], d = dist(P.x, P.y, x * 16 + 16, y * 16 + 10); if (d < 30) { bd = d; best = { k: o === 29 ? 'bld' : 'spot', ref: b, label: o === 29 ? BTYPES[b.k].act : 'Construir', px: x * 16 + 16, py: y * 16 - 14 }; } }
   }
+  if (!best && !DUN) best = fishSpot();
   return best;
 }
 function interact(n) {
+  if (n.k === 'fish') { startFish(n); return; }
   if (n.k === 'npc') talk(n.ref);
   else if (n.k === 'bld') useBuilding(n.ref.ti, n.ref.k);
   else if (n.k === 'spot') openMenu('pueblo');
@@ -402,9 +404,10 @@ function updPlayer(dt) {
   P.rg = (P.rg || 0) + dt; if (P.rg >= 5) { P.rg = 0; const rg = gearStat('regen'); if (rg > 0 && S.hp < maxHp()) S.hp = Math.min(maxHp(), S.hp + rg); }
   updTraps(dt); blockTick(dt); footDust(dt);
   if (!boxFree(P.x, P.y, 4)) { P.stuck = (P.stuck || 0) + dt; if (P.stuck > .4) { P.stuck = 0; unstick(); } } else P.stuck = 0;
-  P.near = findNear();
+  if (P.fish) { fishTick(dt, len); P.near = null; input.atk = false; input.atkHeld = false; }
+  else { P.near = findNear();
   if (input.atk && P.near) { input.atk = false; input.atkHeld = false; interact(P.near); }
-  else combatInput(dt);
+  else combatInput(dt); }
   input.atk = false;
   if (input.pot) { input.pot = false; usePotion(); }
 }
@@ -490,6 +493,7 @@ function updNpcs(dt) {
   }
 }
 function talk(n) {
+  if (questTalk(n)) return;
   const nm = n.n, ti = n.town, b = BOSSES[ti], free = S.bosses[b.id];
   if (n.role === 'elder') {
     const pages = [];
@@ -555,9 +559,9 @@ function buildFloor() {
   P.x = d.start[0]; P.y = d.start[1]; P.inv = 1; P.kx = P.ky = 0;
   if (f.relic && S.relics[z]) O[idx(d.relic.cx, d.relic.cy)] = 0;
   if (f.last) { DUN.bossRoom = [d.end.cx * 16 + 8, d.end.cy * 16 + 12]; if (S.bosses[b.id] || (CO.on && CO.pb[b.id])) O[idx(d.end.cx, d.end.cy - 1)] = 20; }
-  S.dun[z] = Math.max(S.dun[z] || 0, DUN.fl); dropDunChunks();
+  DUN.spec = specFor(f); S.dun[z] = Math.max(S.dun[z] || 0, DUN.fl); dropDunChunks();
   curZone = 6; snapCam(); setMusic('mazmorra'); sfx('boom');
-  banner(DNAMES[z], 'Piso ' + DUN.fl + ' de ' + f.nF + (f.last ? ' · guarida de ' + b.n : f.elite ? ' · un guardián tiene la llave' : f.relic && !S.relics[z] ? ' · se siente una reliquia cerca' : ' · busca la llave'));
+  banner(DNAMES[z], 'Piso ' + DUN.fl + ' de ' + f.nF + (f.last ? ' · guarida de ' + b.n : f.elite ? ' · un guardián tiene la llave' : f.relic && !S.relics[z] ? ' · se siente una reliquia cerca' : ' · busca la llave') + specTxt());
   return { d, f };
 }
 function startFloor() {
@@ -566,6 +570,7 @@ function startFloor() {
   for (const r of d.rooms.slice(1)) { if (last && r === d.end) continue; const n = (DUN.fl >= nF * .6 ? ri(1, 3) : ri(1, 2)) + (coopR() && rnd() < .5 ? 1 : 0); for (let k = 0; k < n; k++) { for (let t = 0; t < 12; t++) { const x = r.x + 1 + Math.floor(rnd() * (r.w - 2)), y = r.y + 1 + Math.floor(rnd() * (r.h - 2)); if (solidT(x, y)) continue; const e = mkEnemy(pick(zd.en), lv, x * 16 + 8, y * 16 + 12); e.dun = true; e.fly = false; enemies.push(e); if (r !== d.end) cand.push(e); break; } } }
   if (elite) { const r = d.end, e = mkEnemy(pick(zd.en), lv + 2, r.cx * 16 + 8, (r.cy + 1) * 16 + 12); e.dun = true; e.fly = false; e.elite = true; e.key = true; e.hp = e.max = e.max * 4; e.atk *= 1.4; e.r = Math.round(e.r * 1.3); enemies.push(e); DUN.elite = true; }
   else if (!last && cand.length) pick(cand).key = true;
+  specStart(d);
 }
 function exitDungeon() {
   if (!DUN) return; P.x = DUN.ret[0]; P.y = DUN.ret[1]; DUN = null; enemies = []; projs = []; drops = []; boss = null; $('bossbar').classList.add('hidden'); curZone = -1; snapCam(); saveGame();
