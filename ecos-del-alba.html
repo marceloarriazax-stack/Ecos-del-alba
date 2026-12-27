@@ -1188,11 +1188,12 @@ function findNear() {
     if (o === 10) { const d = dist(P.x, P.y, x * 16 + 8, y * 16 + 10); if (d < 26) { bd = d; best = { k: 'fire', label: 'Descansar' }; } }
     if ((o === 29 || o === 31) && BLDAT[idx(x, y)]) { const b = BLDAT[idx(x, y)], d = dist(P.x, P.y, x * 16 + 16, y * 16 + 10); if (d < 30) { bd = d; best = { k: o === 29 ? 'bld' : 'spot', ref: b, label: o === 29 ? BTYPES[b.k].act : 'Construir', px: x * 16 + 16, py: y * 16 - 14 }; } }
   }
-  if (!best && !DUN) best = fishSpot();
+  if (!best && !DUN) best = homeSpot() || fishSpot();
   return best;
 }
 function interact(n) {
   if (n.k === 'fish') { startFish(n); return; }
+  if (n.k === 'casa') { homeTalk(); return; }
   if (n.k === 'npc') talk(n.ref);
   else if (n.k === 'bld') useBuilding(n.ref.ti, n.ref.k);
   else if (n.k === 'spot') openMenu('pueblo');
@@ -1330,7 +1331,7 @@ function updNpcs(dt) {
   }
 }
 function talk(n) {
-  if (questTalk(n)) return;
+  TALKN = n; if (questTalk(n)) { TALKN = null; return; }
   const nm = n.n, ti = n.town, b = BOSSES[ti], free = S.bosses[b.id];
   if (n.role === 'elder') {
     const pages = [];
@@ -1346,7 +1347,7 @@ function talk(n) {
   }
   if (n.role === 'shop') { dialog([{ n: nm, t: ti === 0 ? '¡Bienvenido! Pociones, materiales y armas nuevas para empezar otra rama del árbol. ¿Qué te llevas?' : 'Llegaste hasta ' + TOWNS[ti].n + '. Tengo lo mismo que en Alba, aunque el camino encareció el viaje. ¿Qué te llevas?', o: [['Ver la tienda', () => openMenu('tienda')], ['Ahora no', null]] }]); return; }
   if (n.role === 'smith') {
-    const w = W(), cost = 15 * (node(w).tier + 1) + Math.round((wMaxDur(w) - w.dur) * .6);
+    const w = W(), cost = Math.round((15 * (node(w).tier + 1) + Math.round((wMaxDur(w) - w.dur) * .6)) * repairDisc(ti));
     if (w.dur < wMaxDur(w)) { dialog([{ n: nm, t: 'Tu ' + node(w).name + ' está gastada (' + w.dur + ' de ' + wMaxDur(w) + '). Te la dejo como nueva por ' + cost + ' de oro.', o: [['Reparar por ' + cost, () => { if (S.gold < cost) { toast('No te alcanza el oro'); return; } S.gold -= cost; repairW(w); }], ['Ahora no', null]] }]); return; }
     const pages = [];
     if (ti === 0 && !S.dalia) { S.dalia = true; addItem('afilar', 1); pages.push({ n: nm, t: 'Así que tú eres Nilo, mi aprendiz más terco. Toma esta Piedra de afilar, invita la casa. La próxima te la cobro.' }); }
@@ -1536,7 +1537,7 @@ function drawObj(o, tx, ty) {
     return;
   }
   if (o === 11) { const c = CHESTMAP[idx(tx, ty)]; const s = OSPR[11][c && chestOpen(c) ? 1 : 0]; ctx.drawImage(s.c, X + s.dx, Y + s.dy); if (c && !chestOpen(c) && (T * 3 | 0) % 4 === 0) R(X + 3 + (T * 7 % 9), Y + 3, 1, 1, '#fff'); return; }
-  if (o === 8) { const h = HOUSES.find(h => h[0] === tx && h[1] === ty); const built = !S || !h || h[4] === 0 || (h[4] === 1 && h[3] === 0) || S.bosses[BOSSES[h[3]].id]; const s = built ? OSPR[8][h ? h[2] : 0] : RUBBLE; ctx.drawImage(s.c, X + s.dx, Y + s.dy); if (built && NIGHT > .2) { ctx.globalAlpha = NIGHT; R(X + 9, Y - 6, 6, 4, '#ffd27a'); R(X + 34, Y - 6, 6, 4, '#ffd27a'); ctx.globalAlpha = 1; LIGHTS.push([X + 24, Y - 4, 40]); } return; }
+  if (o === 8) { const h = HOUSES.find(h => h[0] === tx && h[1] === ty); const built = !S || !h || h[4] === 0 || (h[4] === 1 && h[3] === 0) || S.bosses[BOSSES[h[3]].id]; const s = built ? OSPR[8][h ? h[2] : 0] : RUBBLE; ctx.drawImage(s.c, X + s.dx, Y + s.dy); if (h === HOME && built) drawHomeDeco(X, Y); if (built && NIGHT > .2) { ctx.globalAlpha = NIGHT; R(X + 9, Y - 6, 6, 4, '#ffd27a'); R(X + 34, Y - 6, 6, 4, '#ffd27a'); ctx.globalAlpha = 1; LIGHTS.push([X + 24, Y - 4, 40]); } return; }
   if (o === 23) { const g = GATES.find(g => g.tiles.includes(idx(tx, ty))); const k = Math.sin(T * 3 + tx + ty) * .5 + .5; ctx.globalAlpha = .55 + k * .25; R(X + 1, Y - 12, 14, 26, '#2a1240'); ctx.globalAlpha = .7; for (let yy = -12; yy < 14; yy += 3) R(X + 2 + ((yy + (T * 20 | 0)) % 6 + 6) % 6 * 2, Y + yy, 2, 2, '#b06cff'); ctx.globalAlpha = 1; R(X + 6, Y - 4, 4, 4, '#e0b0ff'); R(X + 7, Y - 3, 2, 2, '#2a1240'); LIGHTS.push([X + 8, Y, 26]); return; }
   if (o === 24) { const s = OSPR[24][0]; ctx.drawImage(s.c, X + s.dx, Y + s.dy); if (S && S.altarLit) { const big = S.bosses[FINALB.id]; for (let i = 0; i < 5; i++) { const h = (big ? 9 : 5) + Math.round(Math.sin(T * 13 + i * 1.7) * 2); R(X + 3 + i * 2, Y - 3 - h, 2, h, i === 2 ? '#ffffff' : big ? '#ffcf4a' : '#b06cff'); } LIGHTS.push([X + 8, Y - 6, big ? 120 : 60]); } return; }
   if (o === 25) { const s = OSPR[25][0]; ctx.drawImage(s.c, X + s.dx, Y + s.dy); if (DUN && !S.relics[DUN.z]) { const b = Math.round(Math.sin(T * 3) * 2); ctx.globalAlpha = .35; pell(X + 8, Y - 2 + b, 7, 7, '#ffe14a'); ctx.globalAlpha = 1; R(X + 5, Y - 5 + b, 6, 6, '#ffe14a'); R(X + 6, Y - 4 + b, 2, 2, '#ffffff'); LIGHTS.push([X + 8, Y, 60]); } return; }
@@ -2347,12 +2348,7 @@ function doBuild(ti, k) {
 function townHere() { const t = TOWNMAP[idx(clamp(P.x / 16 | 0, 0, MW - 1), clamp(P.y / 16 | 0, 0, MH - 1))]; return t && !DUN ? t - 1 : -1; }
 function useBuilding(ti, k) {
   if (k === 'fuente') { S.hp = maxHp(); sfx('heal'); burst(P.x, P.y - 8, '#6fd6ff', 18); toast('El agua de la fuente te devuelve toda la vida'); }
-  else if (k === 'huerto') {
-    const last = S.harv[ti] ?? -1e9, left = Math.ceil((360 - (S.time - last)) / 60);
-    if (S.time - last < 360) { toast('El huerto aún está creciendo. Vuelve en unos ' + left + ' min'); return; }
-    S.harv[ti] = S.time; const got = []; for (let i = 0; i < 2 + (ti >> 1); i++) { const it = pick(['ascua', 'escarcha', 'chispa', 'pluma', 'destello', 'madera', 'madera', 'pocion', 'hierbas', 'hierbas']); addItem(it); got.push(ITEMS[it].n); }
-    sfx('item'); toast('Cosechaste: ' + got.join(', ')); saveGame();
-  }
+  else if (k === 'huerto') gardenUse(ti);
   else if (k === 'torre') {
     let arr = S.explored.split(''); if (arr.length !== CHW * CHH) arr = new Array(CHW * CHH).fill('0'); const t = TOWNS[ti];
     for (let y = 0; y < CHH; y++) for (let x = 0; x < CHW; x++) if (Math.hypot(x * 8 + 4 - t.x, y * 8 + 4 - t.y) < 48) arr[y * CHW + x] = '1';
@@ -2447,7 +2443,7 @@ function sysAct(k, v) {
   else if (k === 'fbase') { menuW = +v; forjaFod = -1; }
   else if (k === 'ffod') forjaFod = +v;
   else if (k === 'fuse') doFuse(menuW, +v);
-  else if (k === 'buyg') { const g = GEAR[v]; if (g && g.price && S.gold >= g.price) { S.gold -= g.price; giveGear(v); sfx('coin'); } }
+  else if (k === 'buyg') { const g = GEAR[v]; if (g && g.price && S.gold >= sp(g.price)) { S.gold -= sp(g.price); giveGear(v); sfx('coin'); } }
 }
 const SYSACTS = ['geq', 'gun', 'bld', 'fbase', 'ffod', 'fuse', 'buyg'];
 // ---------- trampas y grietas ----------
@@ -2491,6 +2487,7 @@ function drawSysObj(o, tx, ty) {
     if (b.k === 'fuente' && (T * 4 | 0) % 2) R(X + 10 + (T * 9 % 12), Y + 4 - s.dy - 12, 1, 1, '#ffffff');
     if (b.k === 'taller') { const f = Math.round(Math.sin(T * 12)); R(X + 8, Y + 4 + f, 5, 2, '#ffb238'); LIGHTS.push([X + 10, Y + 6, 40]); if (rnd() < .15) parts.push({ x: X + 27, y: Y - 18, vx: 4, vy: -12, life: 1.2, max: 1.2, col: '#8a8480', sz: 2, g: 0 }); }
     if (b.k === 'torre') LIGHTS.push([X + 16, Y - 14, 36]);
+    if (b.k === 'huerto') drawCrop(b.ti, X, Y);
     return true; }
   if (o === 31) { const ga = ctx.globalAlpha; ctx.globalAlpha = .55; for (let k = 0; k < 8; k++) { R(X + k * 4, Y + 2, 2, 1, '#e6dcc0'); R(X + k * 4, Y + 14, 2, 1, '#e6dcc0'); } R(X, Y + 2, 1, 13, '#e6dcc0'); R(X + 31, Y + 2, 1, 13, '#e6dcc0'); ctx.globalAlpha = ga; R(X + 2, Y - 4, 2, 9, '#8a5a2c'); R(X + 28, Y - 4, 2, 9, '#8a5a2c'); R(X + 12, Y - 6, 8, 6, '#c8a06a'); R(X + 13, Y - 5, 6, 1, '#6e4826'); R(X + 13, Y - 3, 4, 1, '#6e4826'); R(X + 15, Y, 2, 6, '#8a5a2c'); return true; }
   if (o === 26) { R(X, Y, 16, 16, '#3a302a'); R(X, Y, 16, 2, '#5a4c42'); const c = '#120c0a'; R(X + 7, Y + 2, 1, 4, c); R(X + 6, Y + 6, 1, 3, c); R(X + 8, Y + 8, 1, 4, c); R(X + 4, Y + 9, 2, 1, c); R(X + 9, Y + 12, 2, 1, c); R(X + 10, Y + 5, 3, 1, c); if ((T * 2 | 0) % 5 === 0) R(X + 5, Y + 4, 1, 1, '#c8b48a'); return true; }
@@ -2658,7 +2655,7 @@ function weatherCalc() {
   return k === 'rain' && curZone === 5 ? 'snow' : k;
 }
 function weatherTick(dt) {
-  WXT -= dt; if (WXT > 0) return; WXT = 1;
+  WXT -= dt; if (WXT > 0) return; WXT = 1; gardenTick();
   const k = weatherCalc(); if (k !== WX) { const old = WX; WX = k; if (started && !DUN && !(old === 'clear' && k === 'clear')) toast(WXN[k]); }
 }
 const wElem = k => WX === 'rain' ? (k === 'r' ? 1.3 : k === 'f' ? .75 : 1) : WX === 'snow' ? (k === 'h' ? 1.2 : k === 'f' ? .85 : 1) : 1;
@@ -2883,7 +2880,7 @@ const RECIPES = [
   ['pez_frito', [['pez_ciego', 1], ['madera', 1]]], ['caldo_escarcha', [['pez_hielo', 1], ['hierbas', 1]]], ['banquete', [['pez_alba', 1], ['pez_plata', 2], ['hierbas', 2]]],
 ];
 const BUFN = { atk: 'Daño', def: 'Defensa', regen: 'Regeneración', crit: 'Crítico', spd: 'Velocidad', xp: 'Experiencia' };
-function buffStat(k) { const b = S && S.buff; return b && b.k === k && S.time < b.until ? b.v : 0; }
+function buffStat(k) { const b = S && S.buff, r = S && S.rest; return (b && b.k === k && S.time < b.until ? b.v : 0) + (k === 'atk' && r && S.time < r.until ? r.v : 0); }
 function eatFood(id) { const f = ITEMS[id].food; if (!f) return; const dur = f[2] * (1 + .25 * skR('coc')); S.buff = { k: f[0], v: f[1], until: S.time + dur, id }; toast(ITEMS[id].n + ': ' + BUFN[f[0]] + ' +' + f[1] + (f[0] === 'def' || f[0] === 'regen' ? '' : '%') + ' por ' + Math.round(dur / 60) + ' min', 'evo'); }
 const canCook = r => r[1].every(([id, n]) => (S.inv[id] || 0) >= n);
 function cook(id) {
@@ -2940,6 +2937,145 @@ function ngBox() {
   return `<h3>Nueva partida+</h3><p class="mut">${S.ng ? 'Vas en la nueva partida+ ' + S.ng + '. ' : ''}${S.final ? 'Vuelve a empezar el camino con tu nivel, armas, equipo, espíritus, bolsa, oro y habilidades. Los guardianes, sellos y reliquias vuelven, y los monstruos son mucho más fuertes, pero dan más experiencia y oro. Ganas 3 puntos de habilidad.' : 'Vence otra vez a Umbra para abrir la siguiente.'}</p>${S.final ? `<button class="btn" data-a="ngp:0">${ngArm ? 'Toca otra vez para empezar' : 'Empezar nueva partida+ ' + ((S.ng | 0) + 1)}</button>` : ''}`;
 }
 XSAN.push(s => { if (!s.sk || typeof s.sk !== 'object') s.sk = {}; for (const k in s.sk) if (!SK[k]) delete s.sk[k]; else s.sk[k] = clamp(s.sk[k] | 0, 0, SK[k].max); if (!s.best || typeof s.best !== 'object') s.best = {}; s.ng = clamp(s.ng | 0, 0, 99); if (s.buff && (typeof s.buff !== 'object' || !BUFN[s.buff.k])) s.buff = null; });
+// ======= pueblo vivo: amistad y regalos, tiendas que mejoran, casa propia y huerto con cultivos =======
+XSAN.push(s => {
+  if (!s.fr || typeof s.fr !== 'object') s.fr = {}; for (const k in s.fr) s.fr[k] = clamp(+s.fr[k] || 0, 0, 100);
+  if (!s.gday || typeof s.gday !== 'object') s.gday = {}; if (!s.frRw || typeof s.frRw !== 'object') s.frRw = {};
+  if (!s.home || typeof s.home !== 'object') s.home = {}; if (!s.home.d || typeof s.home.d !== 'object') s.home.d = {};
+  if (!s.garden || typeof s.garden !== 'object') s.garden = {}; if (s.rest && typeof s.rest !== 'object') s.rest = null;
+});
+// ---- amistad ----
+const hearts = id => Math.floor(((S.fr && S.fr[id]) || 0) / 10);
+const heartStr = id => { const h = hearts(id); return '♥'.repeat(h) + '♡'.repeat(10 - h); };
+const NFAV = {
+  merel: ['sopa_carpa', 'hierbas', 'destello'], tobin: ['pez_alba', 'rubi', 'zafiro'], dalia: ['piedra', 'colmillo', 'afilar'], pipo: ['pescado_asado', 'pluma', 'chispa'], lia: ['destello', 'pez_plata', 'pluma'],
+  tomasa: ['trucha', 'carpa', 'pez_alba'], fermin: ['hierbas', 'madera', 'pluma'], olga: ['carpa', 'perla', 'destello'], bruno: ['piedra', 'rubi', 'pez_frito'], runa: ['pez_hielo', 'caldo_escarcha', 'escarcha'],
+};
+const RLIKE = { elder: it => !!it.food || it.n.includes('Elixir'), shop: it => (it.sell || 0) >= 50 || (it.price || 0) >= 250, smith: it => !!it.mat || it === ITEMS.madera || it === ITEMS.piedra, kid: it => !!it.food || it === ITEMS.pluma, vecino: it => !!it.food || !!it.fish };
+function giftScore(n, id) { if (id === 'bota') return -5; const it = ITEMS[id]; if ((NFAV[n.id] || []).includes(id)) return 12; if (RLIKE[n.role] && RLIKE[n.role](it)) return 7; return 3; }
+const giftDay = () => Math.floor(S.time / 600);
+let GIFTN = null, TALKN = null;
+function friendPages(n, pages) {
+  if (!pages.length) return pages;
+  const last = pages[pages.length - 1], opt = ['Regalar algo', () => { GIFTN = n; openMenu('regalo'); }];
+  if (last.o) { if (!last.o.some(o => o[0] === opt[0])) last.o.splice(Math.max(0, last.o.length - 1), 0, opt); }
+  else pages.push({ n: n.n, t: friendLine(n), o: [opt, ['Adiós', null]] });
+  return pages;
+}
+function friendLine(n) { const h = hearts(n.id); return h >= 8 ? 'Siempre es una alegría verte, Nilo.' : h >= 5 ? '¡Nilo! Justo pensaba en ti.' : h >= 2 ? 'Qué bueno verte por aquí.' : '¿Necesitas algo más?'; }
+function giveGift(id) {
+  const n = GIFTN; if (!n || !S.inv[id]) return;
+  if (S.gday[n.id] === giftDay()) { toast(n.n + ' ya recibió un regalo hoy. Vuelve mañana'); return; }
+  const sc = giftScore(n, id); S.inv[id]--; if (!S.inv[id]) delete S.inv[id]; S.gday[n.id] = giftDay();
+  const h0 = hearts(n.id); S.fr[n.id] = clamp((S.fr[n.id] || 0) + sc, 0, 100); const h1 = hearts(n.id);
+  sfx(sc >= 12 ? 'evo' : sc > 0 ? 'item' : 'hurt'); for (let i = 0; i < (sc > 0 ? 6 : 0); i++) parts.push({ x: n.x + (rnd() - .5) * 10, y: n.y - 20, vx: (rnd() - .5) * 20, vy: -20 - rnd() * 20, life: .9, max: .9, col: '#ff7a9a', sz: 2, g: 0 });
+  toast(sc >= 12 ? '¡A ' + n.n + ' le encantó!' : sc >= 7 ? 'A ' + n.n + ' le gustó mucho' : sc > 0 ? n.n + ' lo agradece' : n.n + ' no sabe qué hacer con eso...');
+  for (const m of [3, 6, 10]) if (h0 < m && h1 >= m && !S.frRw[n.id + m]) { S.frRw[n.id + m] = 1; friendReward(n, m); }
+}
+function friendReward(n, m) {
+  if (n.role === 'shop') { toast(n.n + ' ahora te hace un descuento y vende cosas nuevas', 'evo'); return; }
+  if (n.role === 'smith') { toast(n.n + ' te cobra menos por reparar', 'evo'); if (m === 10) addItem('colmillo', 2); return; }
+  const it = m === 10 ? pick(DRARE[clamp(n.town + 1, 1, 5)]) : m === 6 ? 'elixir' : 'pocion'; addItem(it, m === 3 ? 2 : 1);
+  setTimeout(() => dialog([{ n: n.n, t: m === 10 ? 'Eres de las personas más importantes para mí. Quiero que tengas esto: ' + ITEMS[it].n + '.' : 'Toma, ' + ITEMS[it].n + '. Para que te cuides allá afuera.' }]), 300);
+}
+function tabRegalo() {
+  const n = GIFTN; if (!n) return '<p class="mut">Habla con alguien del pueblo para hacerle un regalo.</p>';
+  const ks = Object.keys(S.inv).filter(k => S.inv[k] > 0 && !k.startsWith('plano_')), done = S.gday[n.id] === giftDay();
+  return `<h2>Regalo para ${esc(n.n)}</h2><p style="color:#ff7a9a;font-size:18px;letter-spacing:2px">${heartStr(n.id)}</p><p class="mut">${done ? 'Ya le diste un regalo hoy. Mañana puedes darle otro.' : 'Un regalo al día por persona. A cada uno le gustan cosas distintas: prueba y fíjate cómo reacciona.'} Con 3, 6 y 10 corazones te devuelve el cariño${n.role === 'shop' ? ' con descuentos y cosas nuevas en su tienda' : n.role === 'smith' ? ' con reparaciones más baratas' : ''}.</p>
+  <div class="mats">${ks.map(k => `<div class="mat"><span>${esc(ITEMS[k].n)} ×${S.inv[k]}</span><button class="btn" data-a="gift:${k}" ${done ? 'disabled' : ''}>Regalar</button></div>`).join('') || '<p class="mut">Tu bolsa está vacía.</p>'}</div>`;
+}
+XTABS.push({ k: 'regalo', n: 'Regalo', f: tabRegalo, when: () => !!GIFTN });
+XACTS.gift = v => giveGift(v);
+function tabAmigos() {
+  const rows = npcs.filter(n => n.role !== undefined && (n.town === 0 || S.bosses[BOSSES[n.town - 1].id])).map(n => `<div class="mat"><span><b>${esc(n.n)}</b> · ${esc(TOWNS[n.town].n)}<br><span style="color:#ff7a9a">${heartStr(n.id)}</span></span></div>`).join('');
+  return `<h2>Amistades</h2><p class="mut">Habla con los vecinos y hazles regalos para ganar su cariño. Los mercaderes amigos bajan sus precios y venden más cosas.</p><div class="mats">${rows}</div>`;
+}
+XTABS.push({ k: 'amigos', n: 'Amistades', f: tabAmigos });
+
+// ---- tiendas que mejoran ----
+function shopTown() { const t = townHere(); return t >= 0 ? t : 0; }
+function shopLv(ti = shopTown()) { const sk = TOWNS[ti].npc[1][1], h = hearts(sk), b = S.builds[ti] ? Object.keys(S.builds[ti]).length : 0; return Math.min(4, (h >= 3) + (h >= 6) + (h >= 10) + (b >= 2)); }
+function shopDisc(ti = shopTown()) { const sk = TOWNS[ti].npc[1][1]; return Math.min(.25, .05 * ((hearts(sk) >= 3) + (hearts(sk) >= 6) + (hearts(sk) >= 10)) + .02 * (S.builds[ti] ? Object.keys(S.builds[ti]).length : 0)); }
+const sp = p => Math.max(1, Math.round(p * (1 - shopDisc())));
+Object.assign(ITEMS, { pocion_mayor: { n: 'Poción mayor', d: 'Recupera 100 PV.', price: 130, heal: 100, sell: 30 } });
+function shopExtra() { const l = shopLv(), x = []; if (l >= 1) x.push('pocion_mayor'); if (l >= 2) x.push(...DRARE[clamp(shopTown() + 1, 1, 5)]); return x; }
+const GEMPRICE = 650;
+function itemPrice(k) { const it = ITEMS[k]; return sp(it.price || GEMPRICE); }
+function repairDisc(ti) { const sm = TOWNS[ti].npc[2][1]; return 1 - .1 * ((hearts(sm) >= 3) + (hearts(sm) >= 6) + (hearts(sm) >= 10)); }
+
+// ---- casa de Nilo en Alba ----
+const HOME = HOUSES.find(h => h[3] === 0 && h[4] === 0);
+const DECO = {
+  flores: { n: 'Macetas con flores', cost: { gold: 80 }, c: 1, d: 'Flores bajo las ventanas.' },
+  farol: { n: 'Farol de la entrada', cost: { gold: 120, piedra: 2 }, c: 1, d: 'Ilumina la puerta de noche.' },
+  bandera: { n: 'Banderín', cost: { gold: 100, madera: 2 }, c: 1, d: 'Ondea sobre el techo.' },
+  buzon: { n: 'Buzón', cost: { gold: 60, madera: 1 }, c: 1, d: 'Para las cartas de los vecinos.' },
+  banco: { n: 'Banco de madera', cost: { madera: 4 }, c: 1, d: 'Para descansar al sol.' },
+  cerca: { n: 'Cerca del jardín', cost: { madera: 6 }, c: 1, d: 'Cierra el jardín de la casa.' },
+  gato: { n: 'Cama para un gato', cost: { pez_plata: 3 }, c: 2, d: 'Con tres peces, un gato del pueblo decide quedarse.' },
+  trofeo: { n: 'Trofeo de guardián', cost: { gold: 300 }, c: 2, d: 'Un recuerdo de tus victorias. Pide haber vencido a 3 guardianes.', req: () => fragCount() >= 3 },
+};
+const DOORC = ['#6b4428', '#3a6a8a', '#8a3a3a', '#3a7a4a', '#7a5aa8', '#e0b040'];
+const comfort = () => Object.keys(S.home.d).reduce((a, k) => a + (DECO[k] ? DECO[k].c : 0), 0);
+function homeSpot() {
+  if (!HOME || !S) return null; const X = HOME[0] * 16, Y = HOME[1] * 16, dx = X + 24, dy = Y + 20;
+  return dist(P.x, P.y, dx, dy) < 18 ? { k: 'casa', label: 'Entrar', px: dx, py: Y - 2 } : null;
+}
+function homeTalk() {
+  const c = comfort();
+  dialog([{ n: 'Casa de Nilo', t: 'Tu casa en Alba. ' + (c ? 'Comodidad ' + c + ': al dormir aquí despiertas con +' + Math.min(12, 2 + c) + '% de daño por 6 minutos.' : 'Está algo vacía. Decórala para que dormir aquí te dé fuerzas.'), o: [['Dormir', () => { S.hp = maxHp(); S.spawn = 0; if (c) S.rest = { v: Math.min(12, 2 + c), until: S.time + 360 }; saveGame(); sfx('heal'); burst(P.x, P.y - 8, '#ffcf4a', 16); toast(c ? 'Descansaste en casa: vida completa y +' + Math.min(12, 2 + c) + '% de daño por 6 minutos' : 'Descansaste en casa: vida completa'); }], ['Decorar', () => openMenu('casa')], ['Salir', null]] }]);
+}
+function canDeco(k) { const d = DECO[k]; if (S.home.d[k] || (d.req && !d.req())) return false; return Object.entries(d.cost).every(([it, n]) => it === 'gold' ? S.gold >= n : (S.inv[it] || 0) >= n); }
+function buyDeco(k) { if (!canDeco(k)) return; for (const [it, n] of Object.entries(DECO[k].cost)) { if (it === 'gold') S.gold -= n; else { S.inv[it] -= n; if (S.inv[it] <= 0) delete S.inv[it]; } } S.home.d[k] = 1; sfx('evo'); toast('Pusiste ' + DECO[k].n + ' en tu casa'); saveGame(); }
+const costTxt = c => Object.entries(c).map(([it, n]) => it === 'gold' ? n + ' oro' : n + ' ' + ITEMS[it].n).join(', ');
+function tabCasa() {
+  return `<h2>Tu casa</h2><p class="mut">Comodidad ${comfort()}. Cada adorno suma comodidad. Al dormir en casa despiertas con más daño por unos minutos.</p>
+  <h3>Adornos</h3><div class="mats">${Object.entries(DECO).map(([k, d]) => `<div class="mat"><span><b>${esc(d.n)}</b> · +${d.c}<br><span class="mut">${esc(d.d)} ${S.home.d[k] ? '· Ya está puesto' : '· ' + esc(costTxt(d.cost))}</span></span>${S.home.d[k] ? '' : `<button class="btn" data-a="deco:${k}" ${canDeco(k) ? '' : 'disabled'}>Poner</button>`}</div>`).join('')}</div>
+  <h3>Color de la puerta</h3><div class="btns">${DOORC.map((c, i) => `<button class="btn${(S.home.door | 0) === i ? '' : ' sec'}" data-a="door:${i}" style="background:${c};color:#fff;min-width:44px">${(S.home.door | 0) === i ? '✓' : ' '}</button>`).join('')}</div><p class="mut">Pintar la puerta cuesta 30 de oro.</p>`;
+}
+XTABS.push({ k: 'casa', n: 'Casa', f: tabCasa, when: () => !!homeSpot() || (HOME && dist(P.x, P.y, HOME[0] * 16 + 24, HOME[1] * 16 + 20) < 60) });
+XACTS.deco = v => buyDeco(v);
+XACTS.door = v => { v = +v; if ((S.home.door | 0) === v || S.gold < 30 || !DOORC[v]) return; S.gold -= 30; S.home.door = v; sfx('mat'); };
+function drawHomeDeco(X, Y) {
+  if (!S) return; const d = S.home.d;
+  R(X + 20, Y + 2, 9, 12, DOORC[S.home.door | 0]); R(X + 20, Y + 2, 9, 1, shade(DOORC[S.home.door | 0], -.3)); R(X + 27, Y + 8, 1, 1, '#ffcf4a');
+  if (d.flores) for (const wx of [8, 33]) { R(wx + X, Y - 1, 8, 2, '#8a5a2c'); for (let k = 0; k < 4; k++) R(X + wx + k * 2, Y - 3, 2, 2, ['#ff6a8a', '#ffe14a', '#d59cff', '#ff8a3d'][k]); }
+  if (d.farol) { R(X + 15, Y - 2, 1, 10, '#3a3a3a'); R(X + 13, Y - 4, 4, 4, '#2a2a2a'); R(X + 14, Y - 3, 2, 2, NIGHT > .2 ? '#ffe27a' : '#c8b48a'); if (NIGHT > .2) LIGHTS.push([X + 15, Y - 2, 34]); }
+  if (d.bandera) { R(X + 4, Y - 46, 1, 14, '#5a3a22'); const w = Math.round(Math.sin(T * 5) * 1); R(X + 5, Y - 46, 7, 4 + w, '#d9463a'); R(X + 5, Y - 44, 7, 1, '#ffcf4a'); }
+  if (d.buzon) { R(X + 50, Y + 4, 1, 10, '#5a3a22'); R(X + 47, Y + 1, 7, 4, '#3a6a8a'); R(X + 47, Y + 1, 7, 1, '#5a8aaa'); }
+  if (d.banco) { R(X - 14, Y + 8, 12, 2, '#a06a34'); R(X - 13, Y + 10, 1, 4, '#6b4428'); R(X - 4, Y + 10, 1, 4, '#6b4428'); R(X - 14, Y + 5, 12, 1, '#a06a34'); }
+  if (d.cerca) { for (let k = 0; k < 6; k++) { R(X - 18 + k * 4, Y + 18, 1, 5, '#c8a06a'); R(X + 34 + k * 4, Y + 18, 1, 5, '#c8a06a'); } R(X - 18, Y + 19, 21, 1, '#c8a06a'); R(X + 34, Y + 19, 21, 1, '#c8a06a'); }
+  if (d.gato) { const s = (T * 1.5 | 0) % 6 === 0; R(X - 10, Y + 15, 9, 3, '#8a5a3a'); R(X - 9, Y + 12, 7, 4, '#ffb070'); R(X - 3, Y + 11, 3, 3, '#ffb070'); R(X - 3, Y + 10, 1, 1, '#ffb070'); R(X - 1, Y + 10, 1, 1, '#ffb070'); if (!s) R(X - 2, Y + 12, 1, 1, '#2a1a1a'); R(X - 11, Y + 13, 2, 1, '#ffb070'); }
+  if (d.trofeo) { R(X + 22, Y - 30, 5, 4, '#ffcf4a'); R(X + 23, Y - 26, 3, 2, '#c8a020'); R(X + 21, Y - 31, 1, 2, '#ffcf4a'); R(X + 27, Y - 31, 1, 2, '#ffcf4a'); if ((T * 3 | 0) % 4 === 0) R(X + 23, Y - 30, 1, 1, '#ffffff'); }
+}
+
+// ---- huerto con cultivos ----
+const CROPS = {
+  hierbas: { n: 'Hierbas', t: 180, y: [['hierbas', 3]], col: '#5fd36a' },
+  bayas: { n: 'Bayas de fuego', t: 360, y: [['ascua', 2]], col: '#ff6a3d' },
+  escarcha: { n: 'Flor de escarcha', t: 360, y: [['escarcha', 2]], col: '#9fe8ff' },
+  chispa: { n: 'Cardo de chispa', t: 360, y: [['chispa', 2]], col: '#ffe14a' },
+  luz: { n: 'Hongo de luz', t: 480, y: [['destello', 2]], col: '#fff6c0' },
+  dorada: { n: 'Semilla dorada', t: 900, y: [], col: '#ffcf4a' },
+};
+function gardenUse(ti) {
+  const g = S.garden[ti];
+  const plant = () => dialog([{ n: 'Huerto de ' + TOWNS[ti].n, t: '¿Qué siembras? Cada cultivo tarda distinto en crecer. Si llueve mientras crece, rinde más.', o: Object.entries(CROPS).slice(0, 5).map(([k, c]) => [c.n + ' · ' + Math.round(c.t / 60) + ' min', () => { S.garden[ti] = { c: k, t: S.time, rain: 0 }; sfx('item'); toast('Sembraste ' + c.n); saveGame(); }]).concat(ti >= 2 || fragCount() >= 2 ? [[CROPS.dorada.n + ' · 15 min', () => { S.garden[ti] = { c: 'dorada', t: S.time, rain: 0 }; sfx('item'); toast('Sembraste la Semilla dorada'); saveGame(); }]] : []).concat([['Nada por ahora', null]]) }]);
+  if (!g || !CROPS[g.c]) { plant(); return; }
+  const c = CROPS[g.c], left = c.t - (S.time - g.t);
+  if (left > 0) { toast(c.n + ' sigue creciendo. Faltan unos ' + Math.ceil(left / 60) + ' min'); return; }
+  const got = [], bonus = g.rain ? 1 : 0;
+  for (const [it, n] of c.y) { addItem(it, n + bonus); got.push(ITEMS[it].n + ' ×' + (n + bonus)); }
+  if (g.c === 'dorada') { const it = pick(DRARE[clamp(ti + 1, 1, 5)]); addItem(it); got.push(ITEMS[it].n); }
+  if (rnd() < .5) { const it = pick(['madera', 'pocion', 'hierbas']); addItem(it); got.push(ITEMS[it].n); }
+  delete S.garden[ti]; sfx('chest'); toast('Cosechaste: ' + got.join(', ') + (bonus ? ' (la lluvia ayudó)' : ''), 'evo'); saveGame(); setTimeout(plant, 400);
+}
+function gardenTick() { if (WX !== 'rain' || !S) return; for (const k in S.garden) S.garden[k].rain = 1; }
+function drawCrop(ti, X, Y) {
+  const g = S && S.garden[ti]; if (!g || !CROPS[g.c]) return; const c = CROPS[g.c], p = clamp((S.time - g.t) / c.t, 0, 1);
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++) { const x = X + 5 + k * 4, y = Y + 2 + r * 4, h = 1 + Math.round(p * 3); R(x, y - h, 1, h, '#3a9a4a'); if (p >= 1) R(x - 1 + ((T * 2 + k) | 0) % 2 * 0, y - h - 1, 2, 2, c.col); else if (p > .5) R(x, y - h, 1, 1, shade(c.col, -.3)); }
+  if (p >= 1 && (T * 3 | 0) % 2) R(X + 15, Y - 12, 2, 5, '#ffe14a');
+}
 // ================= app instalable (solo en la versión publicada en internet) =================
 let installEvt = null, APP_OK = false;
 const isApp = () => { try { return matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
@@ -3072,7 +3208,7 @@ function hud(dt) {
   { const m = curMin(); setTxt('mHud', [m ? MF[m.f].n + ' · Nv ' + m.lvl : '', buffHud()].filter(Boolean).join(' · ')); }
 }
 let dq = [], dEnd = null, dlgOpen = false;
-function dialog(pages, onEnd) { dq = pages.slice(); dEnd = onEnd || null; dlgOpen = true; input.atkHeld = false; showPage(); updPause(); }
+function dialog(pages, onEnd) { if (TALKN) { pages = friendPages(TALKN, pages.slice()); TALKN = null; } dq = pages.slice(); dEnd = onEnd || null; dlgOpen = true; input.atkHeld = false; showPage(); updPause(); }
 function showPage() {
   const p = dq[0]; if (!p) { $('dlg').classList.add('hidden'); dlgOpen = false; updPause(); const f = dEnd; dEnd = null; if (f) f(); return; }
   $('dlg').classList.remove('hidden'); $('dlgName').textContent = p.n || ''; setPortrait(p.n); $('dlgText').textContent = p.t; const o = $('dlgOpts'); o.innerHTML = '';
@@ -3091,7 +3227,7 @@ function openMenu(tab) {
   menuW = clamp(menuW, 0, S.weapons.length - 1); if (tab === 'arbol' || !menuNode) { treeType = node(S.weapons[menuW]).type; menuNode = S.weapons[menuW].id; }
   delArm = false; $('menu').classList.remove('hidden'); renderMenu(); updPause(); sfx('ui');
 }
-function closeMenu() { menuOpen = false; $('menu').classList.add('hidden'); updPause(); }
+function closeMenu() { GIFTN = null; menuOpen = false; $('menu').classList.add('hidden'); updPause(); }
 function statRows(w) { const cap = TCAP[node(w).tier]; return ['atq', ...ELS].map(k => `<div class="stat"><span>${STN[k]}</span><div class="bar"><i style="width:${w.s[k] / cap * 100}%;background:${k === 'atq' ? '#c8ccd2' : ELC[k]}"></i></div><span>${w.s[k]}</span></div>`).join(''); }
 function wCard(w, i) {
   const n = node(w), mx = TMAXL[n.tier], dom = domEl(w), ready = evoReady(w).length;
@@ -3162,11 +3298,11 @@ function drawBigMap() {
 }
 function shopWhere(t) { const s = SHOPW.find(x => WEAP[x[0]].type === t); return s ? 'Tobin la vende desde ' + TOWNS[s[2]].n + '.' : ''; }
 function tabTienda() {
-  return `<h2>Tienda de Tobin</h2><p class="mut">Tienes ${S.gold} de oro. Comprar un arma nueva te deja explorar otra rama de su árbol. Las gemas raras no se venden: se encuentran en mazmorras y guardianes.</p>
-  <h3>Armas</h3><div class="mats">${SHOPW.filter(x => x[2] <= Math.max(0, TOWNMAP[idx(P.x / 16 | 0, P.y / 16 | 0)] - 1)).map(([id, pr]) => `<div class="mat"><span>${esc(WEAP[id].name)}<br><span class="mut">${WTYPES[WEAP[id].type].n} · ${pr} oro</span></span><button class="btn" data-a="buyw:${id}" ${S.gold < pr || S.weapons.length >= MAXW ? 'disabled' : ''}>Comprar</button></div>`).join('')}</div>
+  return `<h2>Tienda de ${esc(TOWNS[shopTown()].npc[1][2])}</h2><p class="mut">Tienes ${S.gold} de oro. Tienda nivel ${shopLv() + 1} de 5${shopDisc() ? ', ' + Math.round(shopDisc() * 100) + '% de descuento por amistad y obras' : ''}. Comprar un arma nueva te deja explorar otra rama de su árbol. Hazte amigo del mercader y construye en el pueblo para que la tienda mejore: más descuento, Poción mayor y, más adelante, gemas raras.</p>
+  <h3>Armas</h3><div class="mats">${SHOPW.filter(x => x[2] <= Math.max(0, TOWNMAP[idx(P.x / 16 | 0, P.y / 16 | 0)] - 1)).map(([id, pr]) => `<div class="mat"><span>${esc(WEAP[id].name)}<br><span class="mut">${WTYPES[WEAP[id].type].n} · ${sp(pr)} oro</span></span><button class="btn" data-a="buyw:${id}" ${S.gold < sp(pr) || S.weapons.length >= MAXW ? 'disabled' : ''}>Comprar</button></div>`).join('')}</div>
   ${SHOPW.some(x => x[2] > Math.max(0, TOWNMAP[idx(P.x / 16 | 0, P.y / 16 | 0)] - 1)) ? '<p class="mut">En los pueblos que siguen en el camino, Tobin vende más tipos de armas.</p>' : ''}
-  <h3>Equipo</h3><div class="mats">${SHOPG.map(id => `<div class="mat"><span><span class="dot" style="background:${GEAR[id].col}"></span>${esc(GEAR[id].n)} · ${GEAR[id].price} oro<br><span class="mut">${SLOTN[GEAR[id].slot]}: ${gearDesc(id)}</span></span><button class="btn" data-a="buyg:${id}" ${S.gold < GEAR[id].price ? 'disabled' : ''}>Comprar</button></div>`).join('')}</div>
-  <h3>Objetos y materiales</h3><div class="mats">${SHOP.map(k => { const it = ITEMS[k]; return `<div class="mat"><span><span class="dot" style="background:${it.mat ? matCol(it.mat) : '#ff8a7a'}"></span>${esc(it.n)} · ${it.price} oro<br><span class="mut">${it.mat ? matDesc(it.mat) : esc(it.d)} · tienes ${S.inv[k] || 0}</span></span><button class="btn" data-a="buy:${k}" ${S.gold < it.price ? 'disabled' : ''}>Comprar</button></div>`; }).join('')}</div>`;
+  <h3>Equipo</h3><div class="mats">${SHOPG.map(id => `<div class="mat"><span><span class="dot" style="background:${GEAR[id].col}"></span>${esc(GEAR[id].n)} · ${sp(GEAR[id].price)} oro<br><span class="mut">${SLOTN[GEAR[id].slot]}: ${gearDesc(id)}</span></span><button class="btn" data-a="buyg:${id}" ${S.gold < sp(GEAR[id].price) ? 'disabled' : ''}>Comprar</button></div>`).join('')}</div>
+  <h3>Objetos y materiales</h3><div class="mats">${SHOP.concat(shopExtra()).map(k => { const it = ITEMS[k]; return `<div class="mat"><span><span class="dot" style="background:${it.mat ? matCol(it.mat) : '#ff8a7a'}"></span>${esc(it.n)} · ${itemPrice(k)} oro<br><span class="mut">${it.mat ? matDesc(it.mat) : esc(it.d)} · tienes ${S.inv[k] || 0}</span></span><button class="btn" data-a="buy:${k}" ${S.gold < itemPrice(k) ? 'disabled' : ''}>Comprar</button></div>`; }).join('')}</div>`;
 }
 function tabAjustes() {
   return `<h2>Ajustes</h2><div class="btns"><button class="btn${AU.music ? '' : ' sec'}" data-a="mus">Música: ${AU.music ? 'sí' : 'no'}</button><button class="btn${AU.sfx ? '' : ' sec'}" data-a="sfxt">Efectos: ${AU.sfx ? 'sí' : 'no'}</button><button class="btn sec" data-a="save">Guardar ahora</button><button class="btn sec" data-a="fire">Volver a la hoguera</button><button class="btn sec" data-a="rep">Mantener Atacar: ${CTL.rep ? 'repite' : 'carga'}</button><button class="btn${PERF.eco ? '' : ' sec'}" data-a="eco">Ahorro de batería: ${PERF.eco ? 'sí' : 'no'}</button></div>
@@ -3197,8 +3333,8 @@ function menuAct(a) {
   else if (k === 'node') menuNode = v;
   else if (k === 'use') useItem(v, S.weapons[menuW]);
   else if (k === 'fix') useItem('polvo', S.weapons[+v]);
-  else if (k === 'buy') { const it = ITEMS[v]; if (S.gold >= it.price) { S.gold -= it.price; addItem(v); sfx('coin'); toast('Compraste ' + it.n); } }
-  else if (k === 'buyw') { const pr = SHOPW.find(x => x[0] === v)[1]; if (S.gold >= pr && S.weapons.length < MAXW) { S.gold -= pr; S.weapons.push(newWeapon(v)); S.seen[v] = 1; sfx('chest'); toast('Compraste ' + WEAP[v].name + '. Equípala en Armas'); } }
+  else if (k === 'buy') { const it = ITEMS[v], pr = itemPrice(v); if (S.gold >= pr) { S.gold -= pr; addItem(v); sfx('coin'); toast('Compraste ' + it.n); } }
+  else if (k === 'buyw') { const pr = sp(SHOPW.find(x => x[0] === v)[1]); if (S.gold >= pr && S.weapons.length < MAXW) { S.gold -= pr; S.weapons.push(newWeapon(v)); S.seen[v] = 1; sfx('chest'); toast('Compraste ' + WEAP[v].name + '. Equípala en Armas'); } }
   else if (k === 'mus') { AU.music = !AU.music; setAudioPrefs(); }
   else if (k === 'sfxt') { AU.sfx = !AU.sfx; setAudioPrefs(); }
   else if (k === 'save') { saveGame(); toast('Partida guardada'); }

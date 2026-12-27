@@ -56,12 +56,7 @@ function doBuild(ti, k) {
 function townHere() { const t = TOWNMAP[idx(clamp(P.x / 16 | 0, 0, MW - 1), clamp(P.y / 16 | 0, 0, MH - 1))]; return t && !DUN ? t - 1 : -1; }
 function useBuilding(ti, k) {
   if (k === 'fuente') { S.hp = maxHp(); sfx('heal'); burst(P.x, P.y - 8, '#6fd6ff', 18); toast('El agua de la fuente te devuelve toda la vida'); }
-  else if (k === 'huerto') {
-    const last = S.harv[ti] ?? -1e9, left = Math.ceil((360 - (S.time - last)) / 60);
-    if (S.time - last < 360) { toast('El huerto aún está creciendo. Vuelve en unos ' + left + ' min'); return; }
-    S.harv[ti] = S.time; const got = []; for (let i = 0; i < 2 + (ti >> 1); i++) { const it = pick(['ascua', 'escarcha', 'chispa', 'pluma', 'destello', 'madera', 'madera', 'pocion', 'hierbas', 'hierbas']); addItem(it); got.push(ITEMS[it].n); }
-    sfx('item'); toast('Cosechaste: ' + got.join(', ')); saveGame();
-  }
+  else if (k === 'huerto') gardenUse(ti);
   else if (k === 'torre') {
     let arr = S.explored.split(''); if (arr.length !== CHW * CHH) arr = new Array(CHW * CHH).fill('0'); const t = TOWNS[ti];
     for (let y = 0; y < CHH; y++) for (let x = 0; x < CHW; x++) if (Math.hypot(x * 8 + 4 - t.x, y * 8 + 4 - t.y) < 48) arr[y * CHW + x] = '1';
@@ -156,7 +151,7 @@ function sysAct(k, v) {
   else if (k === 'fbase') { menuW = +v; forjaFod = -1; }
   else if (k === 'ffod') forjaFod = +v;
   else if (k === 'fuse') doFuse(menuW, +v);
-  else if (k === 'buyg') { const g = GEAR[v]; if (g && g.price && S.gold >= g.price) { S.gold -= g.price; giveGear(v); sfx('coin'); } }
+  else if (k === 'buyg') { const g = GEAR[v]; if (g && g.price && S.gold >= sp(g.price)) { S.gold -= sp(g.price); giveGear(v); sfx('coin'); } }
 }
 const SYSACTS = ['geq', 'gun', 'bld', 'fbase', 'ffod', 'fuse', 'buyg'];
 // ---------- trampas y grietas ----------
@@ -200,6 +195,7 @@ function drawSysObj(o, tx, ty) {
     if (b.k === 'fuente' && (T * 4 | 0) % 2) R(X + 10 + (T * 9 % 12), Y + 4 - s.dy - 12, 1, 1, '#ffffff');
     if (b.k === 'taller') { const f = Math.round(Math.sin(T * 12)); R(X + 8, Y + 4 + f, 5, 2, '#ffb238'); LIGHTS.push([X + 10, Y + 6, 40]); if (rnd() < .15) parts.push({ x: X + 27, y: Y - 18, vx: 4, vy: -12, life: 1.2, max: 1.2, col: '#8a8480', sz: 2, g: 0 }); }
     if (b.k === 'torre') LIGHTS.push([X + 16, Y - 14, 36]);
+    if (b.k === 'huerto') drawCrop(b.ti, X, Y);
     return true; }
   if (o === 31) { const ga = ctx.globalAlpha; ctx.globalAlpha = .55; for (let k = 0; k < 8; k++) { R(X + k * 4, Y + 2, 2, 1, '#e6dcc0'); R(X + k * 4, Y + 14, 2, 1, '#e6dcc0'); } R(X, Y + 2, 1, 13, '#e6dcc0'); R(X + 31, Y + 2, 1, 13, '#e6dcc0'); ctx.globalAlpha = ga; R(X + 2, Y - 4, 2, 9, '#8a5a2c'); R(X + 28, Y - 4, 2, 9, '#8a5a2c'); R(X + 12, Y - 6, 8, 6, '#c8a06a'); R(X + 13, Y - 5, 6, 1, '#6e4826'); R(X + 13, Y - 3, 4, 1, '#6e4826'); R(X + 15, Y, 2, 6, '#8a5a2c'); return true; }
   if (o === 26) { R(X, Y, 16, 16, '#3a302a'); R(X, Y, 16, 2, '#5a4c42'); const c = '#120c0a'; R(X + 7, Y + 2, 1, 4, c); R(X + 6, Y + 6, 1, 3, c); R(X + 8, Y + 8, 1, 4, c); R(X + 4, Y + 9, 2, 1, c); R(X + 9, Y + 12, 2, 1, c); R(X + 10, Y + 5, 3, 1, c); if ((T * 2 | 0) % 5 === 0) R(X + 5, Y + 4, 1, 1, '#c8b48a'); return true; }

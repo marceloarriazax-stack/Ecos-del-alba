@@ -351,11 +351,12 @@ function findNear() {
     if (o === 10) { const d = dist(P.x, P.y, x * 16 + 8, y * 16 + 10); if (d < 26) { bd = d; best = { k: 'fire', label: 'Descansar' }; } }
     if ((o === 29 || o === 31) && BLDAT[idx(x, y)]) { const b = BLDAT[idx(x, y)], d = dist(P.x, P.y, x * 16 + 16, y * 16 + 10); if (d < 30) { bd = d; best = { k: o === 29 ? 'bld' : 'spot', ref: b, label: o === 29 ? BTYPES[b.k].act : 'Construir', px: x * 16 + 16, py: y * 16 - 14 }; } }
   }
-  if (!best && !DUN) best = fishSpot();
+  if (!best && !DUN) best = homeSpot() || fishSpot();
   return best;
 }
 function interact(n) {
   if (n.k === 'fish') { startFish(n); return; }
+  if (n.k === 'casa') { homeTalk(); return; }
   if (n.k === 'npc') talk(n.ref);
   else if (n.k === 'bld') useBuilding(n.ref.ti, n.ref.k);
   else if (n.k === 'spot') openMenu('pueblo');
@@ -493,7 +494,7 @@ function updNpcs(dt) {
   }
 }
 function talk(n) {
-  if (questTalk(n)) return;
+  TALKN = n; if (questTalk(n)) { TALKN = null; return; }
   const nm = n.n, ti = n.town, b = BOSSES[ti], free = S.bosses[b.id];
   if (n.role === 'elder') {
     const pages = [];
@@ -509,7 +510,7 @@ function talk(n) {
   }
   if (n.role === 'shop') { dialog([{ n: nm, t: ti === 0 ? '¡Bienvenido! Pociones, materiales y armas nuevas para empezar otra rama del árbol. ¿Qué te llevas?' : 'Llegaste hasta ' + TOWNS[ti].n + '. Tengo lo mismo que en Alba, aunque el camino encareció el viaje. ¿Qué te llevas?', o: [['Ver la tienda', () => openMenu('tienda')], ['Ahora no', null]] }]); return; }
   if (n.role === 'smith') {
-    const w = W(), cost = 15 * (node(w).tier + 1) + Math.round((wMaxDur(w) - w.dur) * .6);
+    const w = W(), cost = Math.round((15 * (node(w).tier + 1) + Math.round((wMaxDur(w) - w.dur) * .6)) * repairDisc(ti));
     if (w.dur < wMaxDur(w)) { dialog([{ n: nm, t: 'Tu ' + node(w).name + ' está gastada (' + w.dur + ' de ' + wMaxDur(w) + '). Te la dejo como nueva por ' + cost + ' de oro.', o: [['Reparar por ' + cost, () => { if (S.gold < cost) { toast('No te alcanza el oro'); return; } S.gold -= cost; repairW(w); }], ['Ahora no', null]] }]); return; }
     const pages = [];
     if (ti === 0 && !S.dalia) { S.dalia = true; addItem('afilar', 1); pages.push({ n: nm, t: 'Así que tú eres Nilo, mi aprendiz más terco. Toma esta Piedra de afilar, invita la casa. La próxima te la cobro.' }); }

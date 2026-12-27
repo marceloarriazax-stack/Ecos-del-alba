@@ -25,7 +25,7 @@ function weatherCalc() {
   return k === 'rain' && curZone === 5 ? 'snow' : k;
 }
 function weatherTick(dt) {
-  WXT -= dt; if (WXT > 0) return; WXT = 1;
+  WXT -= dt; if (WXT > 0) return; WXT = 1; gardenTick();
   const k = weatherCalc(); if (k !== WX) { const old = WX; WX = k; if (started && !DUN && !(old === 'clear' && k === 'clear')) toast(WXN[k]); }
 }
 const wElem = k => WX === 'rain' ? (k === 'r' ? 1.3 : k === 'f' ? .75 : 1) : WX === 'snow' ? (k === 'h' ? 1.2 : k === 'f' ? .85 : 1) : 1;

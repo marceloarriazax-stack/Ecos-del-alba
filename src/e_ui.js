@@ -108,7 +108,7 @@ function hud(dt) {
   { const m = curMin(); setTxt('mHud', [m ? MF[m.f].n + ' · Nv ' + m.lvl : '', buffHud()].filter(Boolean).join(' · ')); }
 }
 let dq = [], dEnd = null, dlgOpen = false;
-function dialog(pages, onEnd) { dq = pages.slice(); dEnd = onEnd || null; dlgOpen = true; input.atkHeld = false; showPage(); updPause(); }
+function dialog(pages, onEnd) { if (TALKN) { pages = friendPages(TALKN, pages.slice()); TALKN = null; } dq = pages.slice(); dEnd = onEnd || null; dlgOpen = true; input.atkHeld = false; showPage(); updPause(); }
 function showPage() {
   const p = dq[0]; if (!p) { $('dlg').classList.add('hidden'); dlgOpen = false; updPause(); const f = dEnd; dEnd = null; if (f) f(); return; }
   $('dlg').classList.remove('hidden'); $('dlgName').textContent = p.n || ''; setPortrait(p.n); $('dlgText').textContent = p.t; const o = $('dlgOpts'); o.innerHTML = '';
@@ -127,7 +127,7 @@ function openMenu(tab) {
   menuW = clamp(menuW, 0, S.weapons.length - 1); if (tab === 'arbol' || !menuNode) { treeType = node(S.weapons[menuW]).type; menuNode = S.weapons[menuW].id; }
   delArm = false; $('menu').classList.remove('hidden'); renderMenu(); updPause(); sfx('ui');
 }
-function closeMenu() { menuOpen = false; $('menu').classList.add('hidden'); updPause(); }
+function closeMenu() { GIFTN = null; menuOpen = false; $('menu').classList.add('hidden'); updPause(); }
 function statRows(w) { const cap = TCAP[node(w).tier]; return ['atq', ...ELS].map(k => `<div class="stat"><span>${STN[k]}</span><div class="bar"><i style="width:${w.s[k] / cap * 100}%;background:${k === 'atq' ? '#c8ccd2' : ELC[k]}"></i></div><span>${w.s[k]}</span></div>`).join(''); }
 function wCard(w, i) {
   const n = node(w), mx = TMAXL[n.tier], dom = domEl(w), ready = evoReady(w).length;
@@ -198,11 +198,11 @@ function drawBigMap() {
 }
 function shopWhere(t) { const s = SHOPW.find(x => WEAP[x[0]].type === t); return s ? 'Tobin la vende desde ' + TOWNS[s[2]].n + '.' : ''; }
 function tabTienda() {
-  return `<h2>Tienda de Tobin</h2><p class="mut">Tienes ${S.gold} de oro. Comprar un arma nueva te deja explorar otra rama de su árbol. Las gemas raras no se venden: se encuentran en mazmorras y guardianes.</p>
-  <h3>Armas</h3><div class="mats">${SHOPW.filter(x => x[2] <= Math.max(0, TOWNMAP[idx(P.x / 16 | 0, P.y / 16 | 0)] - 1)).map(([id, pr]) => `<div class="mat"><span>${esc(WEAP[id].name)}<br><span class="mut">${WTYPES[WEAP[id].type].n} · ${pr} oro</span></span><button class="btn" data-a="buyw:${id}" ${S.gold < pr || S.weapons.length >= MAXW ? 'disabled' : ''}>Comprar</button></div>`).join('')}</div>
+  return `<h2>Tienda de ${esc(TOWNS[shopTown()].npc[1][2])}</h2><p class="mut">Tienes ${S.gold} de oro. Tienda nivel ${shopLv() + 1} de 5${shopDisc() ? ', ' + Math.round(shopDisc() * 100) + '% de descuento por amistad y obras' : ''}. Comprar un arma nueva te deja explorar otra rama de su árbol. Hazte amigo del mercader y construye en el pueblo para que la tienda mejore: más descuento, Poción mayor y, más adelante, gemas raras.</p>
+  <h3>Armas</h3><div class="mats">${SHOPW.filter(x => x[2] <= Math.max(0, TOWNMAP[idx(P.x / 16 | 0, P.y / 16 | 0)] - 1)).map(([id, pr]) => `<div class="mat"><span>${esc(WEAP[id].name)}<br><span class="mut">${WTYPES[WEAP[id].type].n} · ${sp(pr)} oro</span></span><button class="btn" data-a="buyw:${id}" ${S.gold < sp(pr) || S.weapons.length >= MAXW ? 'disabled' : ''}>Comprar</button></div>`).join('')}</div>
   ${SHOPW.some(x => x[2] > Math.max(0, TOWNMAP[idx(P.x / 16 | 0, P.y / 16 | 0)] - 1)) ? '<p class="mut">En los pueblos que siguen en el camino, Tobin vende más tipos de armas.</p>' : ''}
-  <h3>Equipo</h3><div class="mats">${SHOPG.map(id => `<div class="mat"><span><span class="dot" style="background:${GEAR[id].col}"></span>${esc(GEAR[id].n)} · ${GEAR[id].price} oro<br><span class="mut">${SLOTN[GEAR[id].slot]}: ${gearDesc(id)}</span></span><button class="btn" data-a="buyg:${id}" ${S.gold < GEAR[id].price ? 'disabled' : ''}>Comprar</button></div>`).join('')}</div>
-  <h3>Objetos y materiales</h3><div class="mats">${SHOP.map(k => { const it = ITEMS[k]; return `<div class="mat"><span><span class="dot" style="background:${it.mat ? matCol(it.mat) : '#ff8a7a'}"></span>${esc(it.n)} · ${it.price} oro<br><span class="mut">${it.mat ? matDesc(it.mat) : esc(it.d)} · tienes ${S.inv[k] || 0}</span></span><button class="btn" data-a="buy:${k}" ${S.gold < it.price ? 'disabled' : ''}>Comprar</button></div>`; }).join('')}</div>`;
+  <h3>Equipo</h3><div class="mats">${SHOPG.map(id => `<div class="mat"><span><span class="dot" style="background:${GEAR[id].col}"></span>${esc(GEAR[id].n)} · ${sp(GEAR[id].price)} oro<br><span class="mut">${SLOTN[GEAR[id].slot]}: ${gearDesc(id)}</span></span><button class="btn" data-a="buyg:${id}" ${S.gold < sp(GEAR[id].price) ? 'disabled' : ''}>Comprar</button></div>`).join('')}</div>
+  <h3>Objetos y materiales</h3><div class="mats">${SHOP.concat(shopExtra()).map(k => { const it = ITEMS[k]; return `<div class="mat"><span><span class="dot" style="background:${it.mat ? matCol(it.mat) : '#ff8a7a'}"></span>${esc(it.n)} · ${itemPrice(k)} oro<br><span class="mut">${it.mat ? matDesc(it.mat) : esc(it.d)} · tienes ${S.inv[k] || 0}</span></span><button class="btn" data-a="buy:${k}" ${S.gold < itemPrice(k) ? 'disabled' : ''}>Comprar</button></div>`; }).join('')}</div>`;
 }
 function tabAjustes() {
   return `<h2>Ajustes</h2><div class="btns"><button class="btn${AU.music ? '' : ' sec'}" data-a="mus">Música: ${AU.music ? 'sí' : 'no'}</button><button class="btn${AU.sfx ? '' : ' sec'}" data-a="sfxt">Efectos: ${AU.sfx ? 'sí' : 'no'}</button><button class="btn sec" data-a="save">Guardar ahora</button><button class="btn sec" data-a="fire">Volver a la hoguera</button><button class="btn sec" data-a="rep">Mantener Atacar: ${CTL.rep ? 'repite' : 'carga'}</button><button class="btn${PERF.eco ? '' : ' sec'}" data-a="eco">Ahorro de batería: ${PERF.eco ? 'sí' : 'no'}</button></div>
@@ -233,8 +233,8 @@ function menuAct(a) {
   else if (k === 'node') menuNode = v;
   else if (k === 'use') useItem(v, S.weapons[menuW]);
   else if (k === 'fix') useItem('polvo', S.weapons[+v]);
-  else if (k === 'buy') { const it = ITEMS[v]; if (S.gold >= it.price) { S.gold -= it.price; addItem(v); sfx('coin'); toast('Compraste ' + it.n); } }
-  else if (k === 'buyw') { const pr = SHOPW.find(x => x[0] === v)[1]; if (S.gold >= pr && S.weapons.length < MAXW) { S.gold -= pr; S.weapons.push(newWeapon(v)); S.seen[v] = 1; sfx('chest'); toast('Compraste ' + WEAP[v].name + '. Equípala en Armas'); } }
+  else if (k === 'buy') { const it = ITEMS[v], pr = itemPrice(v); if (S.gold >= pr) { S.gold -= pr; addItem(v); sfx('coin'); toast('Compraste ' + it.n); } }
+  else if (k === 'buyw') { const pr = sp(SHOPW.find(x => x[0] === v)[1]); if (S.gold >= pr && S.weapons.length < MAXW) { S.gold -= pr; S.weapons.push(newWeapon(v)); S.seen[v] = 1; sfx('chest'); toast('Compraste ' + WEAP[v].name + '. Equípala en Armas'); } }
   else if (k === 'mus') { AU.music = !AU.music; setAudioPrefs(); }
   else if (k === 'sfxt') { AU.sfx = !AU.sfx; setAudioPrefs(); }
   else if (k === 'save') { saveGame(); toast('Partida guardada'); }

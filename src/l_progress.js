@@ -50,7 +50,7 @@ const RECIPES = [
   ['pez_frito', [['pez_ciego', 1], ['madera', 1]]], ['caldo_escarcha', [['pez_hielo', 1], ['hierbas', 1]]], ['banquete', [['pez_alba', 1], ['pez_plata', 2], ['hierbas', 2]]],
 ];
 const BUFN = { atk: 'Daño', def: 'Defensa', regen: 'Regeneración', crit: 'Crítico', spd: 'Velocidad', xp: 'Experiencia' };
-function buffStat(k) { const b = S && S.buff; return b && b.k === k && S.time < b.until ? b.v : 0; }
+function buffStat(k) { const b = S && S.buff, r = S && S.rest; return (b && b.k === k && S.time < b.until ? b.v : 0) + (k === 'atk' && r && S.time < r.until ? r.v : 0); }
 function eatFood(id) { const f = ITEMS[id].food; if (!f) return; const dur = f[2] * (1 + .25 * skR('coc')); S.buff = { k: f[0], v: f[1], until: S.time + dur, id }; toast(ITEMS[id].n + ': ' + BUFN[f[0]] + ' +' + f[1] + (f[0] === 'def' || f[0] === 'regen' ? '' : '%') + ' por ' + Math.round(dur / 60) + ' min', 'evo'); }
 const canCook = r => r[1].every(([id, n]) => (S.inv[id] || 0) >= n);
 function cook(id) {
