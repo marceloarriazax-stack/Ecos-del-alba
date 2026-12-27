@@ -39,10 +39,10 @@ document.addEventListener('change', e => {
 function saveBox() {
   const inp = 'background:#0c141a;border:2px solid #f0dfae66;color:var(--ink);padding:6px 8px;font:12px monospace;width:100%;min-height:64px;user-select:text;-webkit-user-select:text;box-sizing:border-box';
   return `<h3>Copia de partida</h3><p class="mut">Guarda una copia para no perder tu partida o para pasarla a otro teléfono o navegador.</p>
-  <div class="btns"><button class="btn" data-a="svcode:0">Copiar código</button><button class="btn sec" data-a="svfile:0">Descargar archivo</button></div>
+  <div class="btns"><button class="btn" data-a="svcode:0">Copiar código</button>${APP_OK ? '<button class="btn sec" data-a="svfile:0">Descargar archivo</button>' : ''}</div>
   ${SCODE ? `<textarea readonly style="${inp}" onclick="this.select()">${esc(SCODE)}</textarea>` : ''}${SMSG ? `<p style="color:var(--acc)">${esc(SMSG)}</p>` : ''}
   <p class="mut">Para cargar una copia, pega el código o elige el archivo:</p><textarea id="svIn" placeholder="Pega aquí el código" style="${inp}"></textarea>
-  <div class="btns"><button class="btn sec" data-a="svload:0">Cargar código</button><button class="btn sec" data-a="svpick:0">Elegir archivo</button></div><input type="file" id="svFile" accept=".json,application/json" style="display:none">`;
+  <div class="btns"><button class="btn sec" data-a="svload:0">Cargar código</button>${APP_OK ? '<button class="btn sec" data-a="svpick:0">Elegir archivo</button>' : ''}</div>${APP_OK ? '' : '<p class="mut">En la versión de GitHub también puedes guardar y cargar la copia como archivo.</p>'}<input type="file" id="svFile" accept=".json,application/json" style="display:none">`;
 }
 
 // ---- reconexión automática ----
