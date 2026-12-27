@@ -59,7 +59,7 @@ function useBuilding(ti, k) {
   else if (k === 'huerto') {
     const last = S.harv[ti] ?? -1e9, left = Math.ceil((360 - (S.time - last)) / 60);
     if (S.time - last < 360) { toast('El huerto aún está creciendo. Vuelve en unos ' + left + ' min'); return; }
-    S.harv[ti] = S.time; const got = []; for (let i = 0; i < 2 + (ti >> 1); i++) { const it = pick(['ascua', 'escarcha', 'chispa', 'pluma', 'destello', 'madera', 'madera', 'pocion']); addItem(it); got.push(ITEMS[it].n); }
+    S.harv[ti] = S.time; const got = []; for (let i = 0; i < 2 + (ti >> 1); i++) { const it = pick(['ascua', 'escarcha', 'chispa', 'pluma', 'destello', 'madera', 'madera', 'pocion', 'hierbas', 'hierbas']); addItem(it); got.push(ITEMS[it].n); }
     sfx('item'); toast('Cosechaste: ' + got.join(', ')); saveGame();
   }
   else if (k === 'torre') {
@@ -101,7 +101,7 @@ const GEAR = {
 const GEARDROP = { 1: ['jubon', 'cota', 'halcon', 'cobre', 'bellota', 'trebol'], 2: ['cota', 'escamas', 'ligera', 'sabio', 'eco', 'peregrino'], 3: ['coraza', 'manto', 'brasa', 'sangre', 'yunque', 'lucero'], 4: ['vigia', 'coraza', 'coloso', 'sangre', 'raiz', 'lucero'], 5: ['vigia', 'egida', 'vientos', 'coloso', 'corazon', 'raiz'] };
 const TOWNG = ['halcon', 'eco', 'manto', 'vientos', 'corazon'];
 const SHOPG = ['tunica', 'jubon', 'cobre', 'bellota'];
-function gearStat(k) { if (!S || !S.gear) return 0; let v = 0; for (const s in S.gear) { const g = GEAR[S.gear[s]]; if (g && g.st[k]) v += g.st[k]; } return v; }
+function gearStat(k) { if (!S || !S.gear) return 0; let v = 0; for (const s in S.gear) { const g = GEAR[S.gear[s]]; if (g && g.st[k]) v += g.st[k]; } return v + skStat(k) + buffStat(k); }
 function gearDesc(id) { const g = GEAR[id]; return Object.entries(g.st).map(([k, v]) => (v > 0 ? '+' : '') + v + (STATN[k][0] === '%' ? '' : ' ') + STATN[k]).join(', '); }
 function giveGear(id, quiet) { if (!GEAR[id]) return; S.gearInv.push(id); if (!quiet) toast('Obtuviste ' + GEAR[id].n + '. Equípalo en Menú, Equipo', 'evo'); }
 const HERO_BASE = { shirt: HERO1.shirt, cape: HERO1.cape };

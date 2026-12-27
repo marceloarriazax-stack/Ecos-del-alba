@@ -205,7 +205,7 @@ function onMsg(m) {
   }
   // invitado
   if (t === 'hurt') { if (!P.dead) hurtPlayer(+m.d || 1, +m.fx || P.x, +m.fy || P.y); }
-  else if (t === 'kill') { if (m.k && EN[m.k]) questKill(m.k); const xp = Math.max(0, m.xp | 0); addXP(xp); addWXP(W(), Math.round(xp * .8)); addMXP(Math.round(xp * .6)); S.kills++; }
+  else if (t === 'kill') { if (m.k && EN[m.k]) { questKill(m.k); bestKill(m.k); } const xp = Math.max(0, m.xp | 0); addXP(xp); addWXP(W(), Math.round(xp * .8)); addMXP(Math.round(xp * .6)); S.kills++; }
   else if (t === 'got') guestGot(m);
   else if (t === 'gone') delete CO.pend[m.id];
   else if (t === 'boss') guestBoss(m.id);

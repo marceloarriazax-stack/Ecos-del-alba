@@ -31,7 +31,7 @@ function blockTick(dt) {
   if (P.blk) P.blkT += dt;
   P.ctr = Math.max(0, (P.ctr || 0) - dt); P.pcd = Math.max(0, (P.pcd || 0) - dt);
 }
-const parryOn = () => P.blk && P.blkT < .24 && !P.pcd;
+const parryOn = () => P.blk && P.blkT < .24 + .03 * skR('esc') && !P.pcd;
 function doParry(fx, fy) {
   P.inv = Math.max(P.inv, .45); P.ctr = 1.6; P.pcd = .35; FLASH = .5;
   word(P.x, P.y - 30, 'PARADA', '#9fe8ff', 1.4); ringFx(P.x, P.y - 9, '#bff0ff', 22, .3); sfx('parry'); hitStop(.12); shake = Math.max(shake, .14);
@@ -45,7 +45,7 @@ function blockHit(dmg, fx, fy) {
   if (parryOn()) { doParry(fx, fy); return -1; }
   burst(P.x, P.y - 9, '#cfe6ff', 5, 40); sparkFx(P.x + Math.cos(Math.atan2(fy - P.y, fx - P.x)) * 6, P.y - 9, Math.atan2(fy - P.y, fx - P.x), '#cfe6ff', 3); sfx('block');
   const a = Math.atan2(P.y - fy, P.x - fx); P.kx += Math.cos(a) * 60; P.ky += Math.sin(a) * 60;
-  return dmg * .3;
+  return dmg * (.3 - .05 * skR('esc'));
 }
 // proyectil enemigo contra el escudo: en la parada se devuelve
 function blockProj(p) {
@@ -62,7 +62,7 @@ function combatInput(dt) {
   if (input.atkHeld && !P.blk) {
     P.held = (P.held || 0) + dt;
     if (CTL.rep) { if (can) attack(false); }
-    else if (P.held > .28 && P.roll <= 0) { const was = P.chg || 0; P.chg = Math.min(1.1, was + dt); if (was < .9 && P.chg >= .9) { sfx('charged'); ringFx(P.x, P.y - 9, wColor(W()), 14, .25); } if (!PERF.eco && rnd() < dt * 30) { const a = rnd() * TAU, r = 14; parts.push({ x: P.x + Math.cos(a) * r, y: P.y - 8 + Math.sin(a) * r, vx: -Math.cos(a) * 50, vy: -Math.sin(a) * 50, life: .25, max: .25, col: P.chg >= .9 ? '#ffffff' : wColor(W()), sz: 1, g: 0 }); } }
+    else if (P.held > .28 && P.roll <= 0) { const was = P.chg || 0; P.chg = Math.min(1.1, was + dt * (1 + .2 * skR('gir'))); if (was < .9 && P.chg >= .9) { sfx('charged'); ringFx(P.x, P.y - 9, wColor(W()), 14, .25); } if (!PERF.eco && rnd() < dt * 30) { const a = rnd() * TAU, r = 14; parts.push({ x: P.x + Math.cos(a) * r, y: P.y - 8 + Math.sin(a) * r, vx: -Math.cos(a) * 50, vy: -Math.sin(a) * 50, life: .25, max: .25, col: P.chg >= .9 ? '#ffffff' : wColor(W()), sz: 1, g: 0 }); } }
   } else {
     if ((P.chg || 0) >= .9 && P.roll <= 0 && !P.blk && P.cd < .15) { P.cd = 0; attack(true); }
     P.chg = 0; P.held = 0;

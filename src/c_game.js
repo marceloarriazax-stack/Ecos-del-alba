@@ -75,11 +75,11 @@ function repairW(w) { w.dur = wMaxDur(w); sfx('mat'); toast(node(w).name + ' que
 function useItem(id, w) {
   const it = ITEMS[id]; if (!S.inv[id]) return;
   if (it.repair) { w = w || W(); if (w.dur >= wMaxDur(w)) { toast('Esa arma no necesita reparación'); return; } repairW(w); S.inv[id]--; if (!S.inv[id]) delete S.inv[id]; return; }
-  if (!it.heal) return; P.potCd = 2; S.hp = Math.min(maxHp(), S.hp + it.heal * (1 + gearStat('pot') / 100)); S.inv[id]--; if (!S.inv[id]) delete S.inv[id]; sfx('heal'); burst(P.x, P.y - 8, '#7de38f', 16); }
+  if (!it.heal) return; P.potCd = 2; S.hp = Math.min(maxHp(), S.hp + it.heal * (1 + gearStat('pot') / 100)); if (it.food) eatFood(id); S.inv[id]--; if (!S.inv[id]) delete S.inv[id]; sfx('heal'); burst(P.x, P.y - 8, '#7de38f', 16); }
 function addXP(a) {
   a = Math.round(a * (1 + (gearStat('xp') + 5 * builtCount('torre')) / 100));
   S.xp += a;
-  while (S.xp >= xpNeed(S.lvl)) { S.xp -= xpNeed(S.lvl); S.lvl++; S.hp = maxHp(); toast('¡Subiste a nivel ' + S.lvl + '! Más vida, fuerza y defensa', 'lvl'); sfx('lvl'); for (let i = 0; i < 2; i++) burst(P.x, P.y - 8, '#ffcf4a', 22); }
+  while (S.xp >= xpNeed(S.lvl)) { S.xp -= xpNeed(S.lvl); S.lvl++; S.hp = maxHp(); toast('¡Subiste a nivel ' + S.lvl + '! Ganas un punto de habilidad (Menú, Habilidades)', 'lvl'); sfx('lvl'); for (let i = 0; i < 2; i++) burst(P.x, P.y - 8, '#ffcf4a', 22); }
 }
 
 // ======= colisión y movimiento =======
@@ -94,11 +94,11 @@ function num(x, y, txt, col) { nums.push({ x, y, txt, col, life: .9 }); }
 
 // ======= enemigos =======
 function mkEnemy(k, lvl, x, y) {
-  const d = EN[k], m = 1.5 * (1 + .38 * (lvl - 1));
-  return { id: ++EID, k, d, lvl, x, y, kx: 0, ky: 0, hp: Math.round(d.hp * m), max: Math.round(d.hp * m), atk: d.atk * 1.35 * (1 + .22 * (lvl - 1)), r: d.r, aff: d.aff, t: rnd() * 3, cd: 1 + rnd() * 2, hurt: 0, slow: 0, burn: 0, burnD: 0, burnT: 0, face: 1, z: 0, wx: 0, wy: 0, wt: 0, st: 'idle', fly: d.ai === 'fly' || d.ai === 'flyshoot' };
+  const d = EN[k], m = 1.5 * (1 + .38 * (lvl - 1)) * ngF();
+  return { id: ++EID, k, d, lvl, x, y, kx: 0, ky: 0, hp: Math.round(d.hp * m), max: Math.round(d.hp * m), atk: d.atk * 1.35 * (1 + .22 * (lvl - 1)) * ngA(), r: d.r, aff: d.aff, t: rnd() * 3, cd: 1 + rnd() * 2, hurt: 0, slow: 0, burn: 0, burnD: 0, burnT: 0, face: 1, z: 0, wx: 0, wy: 0, wt: 0, st: 'idle', fly: d.ai === 'fly' || d.ai === 'flyshoot' };
 }
 function mkBoss(b, hx, hy) {
-  return { id: ++EID, k: 'boss', b, boss: true, d: { n: b.n, spd: 26, ai: 'boss' }, lvl: b.lv, x: hx, y: hy - (b.fixed ? 0 : 30), home: [hx, hy], kx: 0, ky: 0, hp: Math.round(b.hp * 1.9), max: Math.round(b.hp * 1.9), atk: b.atk * 1.25, r: b.r, aff: b.aff, t: 0, pi: 0, pt: 2.2, st: 'idle', st2: 0, hurt: 0, slow: 0, burn: 0, burnD: 0, burnT: 0, face: 1, z: 0, trail: [], fly: b.kind === 'dragon' || b.kind === 'umbra' };
+  return { id: ++EID, k: 'boss', b, boss: true, d: { n: b.n, spd: 26, ai: 'boss' }, lvl: b.lv, x: hx, y: hy - (b.fixed ? 0 : 30), home: [hx, hy], kx: 0, ky: 0, hp: Math.round(b.hp * 1.9 * ngF()), max: Math.round(b.hp * 1.9 * ngF()), atk: b.atk * 1.25 * ngA(), r: b.r, aff: b.aff, t: 0, pi: 0, pt: 2.2, st: 'idle', st2: 0, hurt: 0, slow: 0, burn: 0, burnD: 0, burnT: 0, face: 1, z: 0, trail: [], fly: b.kind === 'dragon' || b.kind === 'umbra' };
 }
 function shootAt(e, tx, ty, spd, col, dmgM, spread = 0, n = 1, r = 3) {
   const a0 = Math.atan2(ty - (e.y - e.r), tx - e.x);
@@ -218,13 +218,13 @@ function killEnemy(e) {
   if (e.dead) return; e.dead = true; e.hp = 0;
   burst(e.x, e.y - e.r, e.boss ? e.b.col : '#ffffff', e.boss ? 60 : 12, e.boss ? 120 : 60); ringFx(e.x, e.y - e.r, e.boss ? e.b.col : '#ffffff', e.boss ? 60 : e.r + 12, e.boss ? .6 : .25); if (e.boss) { FLASH = .8; hitStop(.25); }
   sfx(e.boss ? 'bossdie' : 'die');
-  const xp = e.boss ? e.lvl * 45 : Math.round(e.d.xp * (1 + .25 * (e.lvl - 1)) * (e.elite ? 4 : 1) * xpMul());
-  addXP(xp); addWXP(W(), Math.round(xp * .8)); addMXP(Math.round(xp * .6)); S.kills++; if (!e.boss) questKill(e.k); if (CO.on && CO.role === 'host') coopSend({ t: 'kill', xp, k: e.boss ? '' : e.k });
+  const xp = e.boss ? Math.round(e.lvl * 45 * ngR()) : Math.round(e.d.xp * (1 + .25 * (e.lvl - 1)) * (e.elite ? 4 : 1) * xpMul() * ngR());
+  addXP(xp); addWXP(W(), Math.round(xp * .8)); addMXP(Math.round(xp * .6)); S.kills++; if (!e.boss) { questKill(e.k); bestKill(e.k); } if (CO.on && CO.role === 'host') coopSend({ t: 'kill', xp, k: e.boss ? '' : e.k });
   if (e.boss) { bossDefeated(e); return; }
   if (e.key) { drops.push({ x: e.x, y: e.y, kind: 'key', t: 0, z: 0, vz: 90 }); }
   if (e.ow) championLoot(e);
   if (e.elite && DUN) { DUN.elite = false; toast('¡Venciste al guardián de la mazmorra! El cofre del tesoro ya se puede abrir', 'evo'); }
-  const g = Math.round(ri(e.d.g[0], e.d.g[1]) * (1 + e.lvl * .08) * (e.elite ? 6 : 1) * goldMul()); if (g > 0 && (rnd() < .7 || e.elite)) drops.push({ x: e.x, y: e.y, kind: 'gold', v: g, t: 0, z: 0, vz: 60 });
+  const g = Math.round(ri(e.d.g[0], e.d.g[1]) * (1 + e.lvl * .08) * (e.elite ? 6 : 1) * goldMul() * ngR()); if (g > 0 && (rnd() < .7 || e.elite)) drops.push({ x: e.x, y: e.y, kind: 'gold', v: g, t: 0, z: 0, vz: 60 });
   for (const [id, ch] of e.d.dr) if (rnd() < ch * (e.elite ? 4 : .45) * dropMul()) { drops.push({ x: e.x + (rnd() - .5) * 8, y: e.y + (rnd() - .5) * 6, kind: 'item', id, t: 0, z: 0, vz: 70 }); break; }
 }
 function bossDefeated(e) {
@@ -278,8 +278,8 @@ function attack(chg) {
   setDir();
   // combo de 3 golpes, golpe cargado y contraataque tras una parada
   let m = 1, fc = false, kbm = 1, big = 0;
-  if (chg) { m = wt.proj ? 2.5 : 2.2; kbm = 2; big = 2; P.combo = 0; word(P.x, P.y - 30, 'CARGA', '#ffffff', 1.1); }
-  else { P.combo = T - (P.lastA || -9) < wt.cd + .5 ? (P.combo || 0) % 3 + 1 : 1; if (P.combo === 3) { m = 1.45; kbm = 1.8; big = 1; } }
+  if (chg) { m = (wt.proj ? 2.5 : 2.2) * (1 + .15 * skR('gir')); kbm = 2; big = 2; P.combo = 0; word(P.x, P.y - 30, 'CARGA', '#ffffff', 1.1); }
+  else { P.combo = T - (P.lastA || -9) < wt.cd + .5 ? (P.combo || 0) % 3 + 1 : 1; if (P.combo === 3) { m = 1.45 + .15 * skR('cmb'); kbm = 1.8; big = 1; } }
   P.lastA = T;
   if (P.ctr > 0) { m *= 2.5; fc = true; P.ctr = 0; big = 2; word(P.x, P.y - 30, 'CONTRA', '#ffe14a', 1.4); }
   P.cd = wt.cd * (domEl(w) === 'v' ? .88 : 1) * (chg ? 1.25 : 1);
@@ -317,7 +317,7 @@ function hitEnemy(e, w, ang, mult = 1, noFx = false, fc = false, kbm = 1, big = 
   if (e.hp <= 0 || e.invul > 0) return;
   const wt = WTYPES[node(w).type]; let d = (fuerza() + w.s.atq) * wt.mul;
   for (const k of ELS) { const a = e.aff[k] ?? .5; d += w.s[k] * a * .6 * wt.mul * wElem(k); }
-  d *= (.9 + rnd() * .2) * mult * (w.dur <= 0 ? .3 : 1) * (1 + gearStat('atk') / 100); const crit = fc || rnd() < (wt.crit || .08) + gearStat('crit') / 100; if (crit) d *= 1.6; d = Math.max(1, Math.round(d));
+  d *= (.9 + rnd() * .2) * mult * (w.dur <= 0 ? .3 : 1) * (1 + gearStat('atk') / 100) * bestMul(e); const crit = fc || rnd() < (wt.crit || .08) + gearStat('crit') / 100; if (crit) d *= 1.6; d = Math.max(1, Math.round(d));
   const dom = domEl(w), weak = dom && (e.aff[dom] ?? .5) >= 2;
   e.hp -= d; e.hurt = .14; if (wt.stun) e.slow = Math.max(e.slow, 1); if (wt.leech && !noFx) S.hp = Math.min(maxHp(), S.hp + Math.max(1, Math.round(d * wt.leech)));
   const kb = wt.kb * kbm * (dom === 'v' ? 2 : 1) / (e.boss ? 7 : 1); e.kx += Math.cos(ang) * kb; e.ky += Math.sin(ang) * kb;
@@ -399,7 +399,7 @@ function updPlayer(dt) {
   if (P.moving) { P.ft += dt * 9; P.fr = (P.ft | 0) % 4; } else { P.fr = 0; P.ft = 0; }
   P.cd -= dt; P.potCd = (P.potCd || 0) - dt; P.rollCd -= dt; P.inv -= dt; P.hurt -= dt;
   if (P.swing) { P.swing.t += dt; if (P.swing.t >= P.swing.dur) P.swing = null; }
-  if (input.roll && P.rollCd <= 0 && !P.blk) { P.roll = .24; P.inv = Math.max(P.inv, .3); const a = len > .15 ? Math.atan2(my, mx) : P.ang; P.rvx = Math.cos(a) * 190; P.rvy = Math.sin(a) * 190; P.rollCd = .7; sfx('roll'); }
+  if (input.roll && P.rollCd <= 0 && !P.blk) { P.roll = .24; P.inv = Math.max(P.inv, .3); const a = len > .15 ? Math.atan2(my, mx) : P.ang; P.rvx = Math.cos(a) * 190; P.rvy = Math.sin(a) * 190; P.rollCd = .7 * (1 - .12 * skR('rod')); sfx('roll'); }
   input.roll = false;
   P.rg = (P.rg || 0) + dt; if (P.rg >= 5) { P.rg = 0; const rg = gearStat('regen'); if (rg > 0 && S.hp < maxHp()) S.hp = Math.min(maxHp(), S.hp + rg); }
   updTraps(dt); blockTick(dt); footDust(dt);

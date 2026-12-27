@@ -73,7 +73,7 @@ function startFish(n) {
 function pickFish(f) {
   const night = NIGHT > .5;
   if (f.lava) return rnd() < .7 ? 'pez_magma' : 'bota';
-  if (rnd() < (WX === 'rain' ? .04 : .015) + (night ? .02 : 0)) return 'pez_alba';
+  if (rnd() < (WX === 'rain' ? .04 : .015) + (night ? .02 : 0) + .01 * skR('pes')) return 'pez_alba';
   const tb = FISHT[f.z] || FISHT[1]; let tot = 0; for (const [, w] of tb) tot += w; let r = rnd() * tot; for (const [id, w] of tb) { r -= w; if (r <= 0) return id; } return tb[0][0];
 }
 function fishTick(dt, len) {
@@ -81,7 +81,7 @@ function fishTick(dt, len) {
   if (len > .3 || P.roll > 0 || P.hurt > 0 || P.dead || P.blk) { P.fish = null; return; }
   f.t -= dt;
   if (f.st === 'wait') { if (input.atk) { P.fish = null; toast('Recogiste el sedal'); return; } if (f.t <= 0) { f.st = 'bite'; f.t = .9; sfx('eshot'); burst(f.x, f.y - 2, '#cfe6ff', 5, 30); } }
-  else if (f.st === 'bite') { if (input.atk) { const id = pickFish(f), [w, n] = FISHHARD[id]; Object.assign(f, { st: 'reel', id, w, need: n, hits: 0, miss: 0, t: 6, ph: rnd() * 6, sp: 2.2 + n * .7, c: .2 + rnd() * .6 }); sfx('swing'); } else if (f.t <= 0) { P.fish = null; toast('Se escapó. Toca Atacar apenas pique'); } }
+  else if (f.st === 'bite') { if (input.atk) { const id = pickFish(f), [w, n] = FISHHARD[id]; Object.assign(f, { st: 'reel', id, w: w * (1 + .1 * skR('pes')), need: n, hits: 0, miss: 0, t: 6, ph: rnd() * 6, sp: 2.2 + n * .7, c: .2 + rnd() * .6 }); sfx('swing'); } else if (f.t <= 0) { P.fish = null; toast('Se escapó. Toca Atacar apenas pique'); } }
   else if (f.st === 'reel') {
     f.ph += dt * f.sp; const m = .5 + Math.sin(f.ph) * .5;
     if (input.atk) { if (Math.abs(m - f.c) < f.w / 2) { f.hits++; sfx('hit'); burst(f.x, f.y - 2, '#ffffff', 6, 40); f.c = .15 + rnd() * .7; if (f.hits >= f.need) { catchFish(f.id); return; } } else { f.miss++; sfx('ui'); if (f.miss >= 2) { P.fish = null; toast('El pez rompió el sedal y se fue'); return; } } }

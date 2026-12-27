@@ -105,7 +105,7 @@ function hud(dt) {
   const hint = $('hint'); const showH = !touchUI && P.near && !paused; if (showH) setTxt('hint', 'Pulsa E o Espacio: ' + P.near.label); hint.classList.toggle('hidden', !showH);
   miniT -= dt; if (miniT <= 0) { miniT = .25; drawMini(); }
   coopHud();
-  { const m = curMin(); setTxt('mHud', m ? MF[m.f].n + ' · Nv ' + m.lvl : ''); }
+  { const m = curMin(); setTxt('mHud', [m ? MF[m.f].n + ' · Nv ' + m.lvl : '', buffHud()].filter(Boolean).join(' · ')); }
 }
 let dq = [], dEnd = null, dlgOpen = false;
 function dialog(pages, onEnd) { dq = pages.slice(); dEnd = onEnd || null; dlgOpen = true; input.atkHeld = false; showPage(); updPause(); }
@@ -184,7 +184,7 @@ function tabHeroe() {
   const t = Math.floor(S.time), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60;
   return `<h2>Nilo · nivel ${S.lvl}</h2><div class="grid"><div class="card"><div class="stat"><span>Vida</span><div class="bar"><i style="width:${S.hp / maxHp() * 100}%;background:#ff7a6a"></i></div><span>${Math.ceil(S.hp)}</span></div><div class="stat"><span>Experiencia</span><div class="bar"><i style="width:${S.xp / xpNeed(S.lvl) * 100}%;background:#6fd6ff"></i></div><span>${S.xp}</span></div>
   <p>Fuerza ${fuerza()} · Defensa ${defensa().toFixed(1)} · Oro ${S.gold}</p><p class="mut">Siguiente nivel en ${xpNeed(S.lvl) - S.xp} de experiencia. Enemigos vencidos: ${S.kills}. Tiempo de juego: ${h}h ${m}m.</p></div>
-  <div class="card"><div class="wname">El camino del Alba</div><ul class="req">${BOSSES.map((b, i) => `<li class="${S.bosses[b.id] ? 'y' : 'n'}">${S.bosses[b.id] ? '✓' : '·'} ${esc(TOWNS[i].n)} · ${esc(DNAMES[i + 1])} (${DFL[i]} pisos, llegaste al ${Math.min(S.dun[i + 1] || 0, DFL[i])}) · ${esc(b.n)} · Nv ${b.lv} · reliquia ${S.relics[i + 1] ? '✓' : 'piso ' + RELICS[i].fl}</li>`).join('')}<li class="${S.bosses[FINALB.id] ? 'y' : 'n'}">${S.bosses[FINALB.id] ? '✓' : '·'} Santuario del Alba</li></ul><p class="mut">Fragmentos ${fragCount()} de 5 · Reliquias ${relicCount()} de 5</p></div></div>`;
+  <div class="card"><div class="wname">El camino del Alba</div><ul class="req">${BOSSES.map((b, i) => `<li class="${S.bosses[b.id] ? 'y' : 'n'}">${S.bosses[b.id] ? '✓' : '·'} ${esc(TOWNS[i].n)} · ${esc(DNAMES[i + 1])} (${DFL[i]} pisos, llegaste al ${Math.min(S.dun[i + 1] || 0, DFL[i])}) · ${esc(b.n)} · Nv ${b.lv} · reliquia ${S.relics[i + 1] ? '✓' : 'piso ' + RELICS[i].fl}</li>`).join('')}<li class="${S.bosses[FINALB.id] ? 'y' : 'n'}">${S.bosses[FINALB.id] ? '✓' : '·'} Santuario del Alba</li></ul><p class="mut">Fragmentos ${fragCount()} de 5 · Reliquias ${relicCount()} de 5</p></div></div>${ngBox()}`;
 }
 function tabMapa() { return `<h2>Mapa del valle</h2>${DUN ? '<p class="mut">Estás en una mazmorra. El mapa del valle muestra dónde entraste.</p>' : ''}<canvas id="mapC" width="${MW * 4}" height="${WH * 4}"></canvas><p class="mut">Amarillo: pueblo. Morado: mazmorra por superar. Verde: mazmorra superada. Rojo: sello cerrado. Blanco: tú. Lo que no has explorado sigue oscuro.</p>`; }
 function drawBigMap() {
