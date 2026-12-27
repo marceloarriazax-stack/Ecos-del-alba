@@ -31,7 +31,7 @@ function loadPeer(cb) {
 }
 function peerOpts() { return Object.assign({ debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] } }, window.ECOS_PEER_OPTS || {}); }
 function newCode() { let s = ''; for (let i = 0; i < 4; i++) s += CODECH[Math.floor(Math.random() * CODECH.length)]; return s; }
-function coopFail(msg) { coopClose(); CO.st = 'idle'; CO.err = msg; coopRefresh(); }
+function coopFail(msg) { coopClose(); CO.st = 'idle'; if (CO.reco) { CO.err = ''; setTimeout(coopRetry, 4000); } else CO.err = msg; coopRefresh(); }
 function coopClose() {
   clearInterval(CO.timer); CO.timer = 0; clearTimeout(CO.joinT);
   const c = CO.conn, p = CO.peer; CO.conn = null; CO.peer = null;
@@ -76,7 +76,7 @@ function setupConn(c) {
   CO.conn = c;
   c.on('open', () => { if (CO.conn !== c) return; CO.lastRx = performance.now(); coopSend(helloMsg()); });
   c.on('data', m => { if (CO.conn !== c) return; CO.lastRx = performance.now(); try { onMsg(m); } catch (e) { console.warn(e); } });
-  c.on('close', () => { if (CO.conn !== c) return; if (CO.on) coopEnd('Se perdió la conexión con ' + (CO.R ? CO.R.n : 'tu compañero') + '.'); else if (CO.role === 'host') { CO.conn = null; } else coopFail('Se cortó la conexión.'); });
+  c.on('close', () => { if (CO.conn !== c) return; if (CO.on) coopLost(); else if (CO.role === 'host') { CO.conn = null; } else coopFail('Se cortó la conexión.'); });
   c.on('error', () => { });
 }
 function helloMsg() { return { t: 'hi', v: 1, tm: Math.round(S.time), n: coopName(), lv: S.lvl, pb: Object.keys(S.bosses), x: Math.round(P.x), y: Math.round(P.y), dun: !!DUN }; }
@@ -86,7 +86,7 @@ function coopStart(m) {
   CO.on = true; CO.st = 'on'; CO.err = ''; CO.R = newRemote(m); setPB(m.pb); clearTimeout(CO.joinT);
   clearInterval(CO.timer); CO.timer = setInterval(coopTick, 80);
   if (CO.role === 'guest') { CO.htime = m.tm != null ? m.tm : null; if (!m.dun && !DUN) placeNear(m.x, m.y); }
-  toast(CO.R.n + (CO.role === 'host' ? ' se unió a tu partida' : ': ¡conectados!'), 'lvl'); sfx('evo'); coopRefresh();
+  toast(CO.R.n + (CO.role === 'host' ? ' se unió a tu partida' : CO.reco ? ': ¡volvieron a conectarse!' : ': ¡conectados!'), 'lvl'); CO.reco = null; sfx('evo'); coopRefresh();
 }
 function coopEnd(msg) {
   const wasGuest = CO.role === 'guest', name = CO.R ? CO.R.n : 'Tu compañero';
@@ -111,8 +111,8 @@ function coopAct(v) {
   const cd = document.getElementById('coCode'); if (cd) CO.codeIn = cd.value;
   if (v === 'host') coopHost();
   else if (v === 'join') coopJoin();
-  else if (v === 'cancel') { coopClose(); CO.st = 'idle'; CO.role = null; CO.err = ''; }
-  else if (v === 'leave') { coopSend({ t: 'bye' }); setTimeout(() => coopEnd(''), 150); }
+  else if (v === 'cancel') { CO.reco = null; coopClose(); CO.st = 'idle'; CO.role = null; CO.err = ''; }
+  else if (v === 'leave') { CO.reco = null; coopSend({ t: 'bye' }); setTimeout(() => coopEnd(''), 150); }
 }
 function tabCoop() {
   const st = CO.st, er = CO.err ? `<p style="color:var(--bad)">${esc(CO.err)}</p>` : '';
@@ -121,7 +121,7 @@ function tabCoop() {
     return `<h2>Cooperativo</h2><p>Juegas con <b>${esc(CO.R.n)}</b> (Nv ${CO.R.lv}).</p>
     <p class="mut">${CO.role === 'host' ? 'Tú creaste la sala: los monstruos, los jefes y las mazmorras siguen tu partida. Cuando entras a una mazmorra o bajas un piso, tu compañero va contigo.' : 'Estás en la partida de tu compañero. Cuando entra a una mazmorra o baja un piso, tú vas con él. Tu nivel, tus armas, tu oro y tu bolsa se guardan en tu propia partida.'}</p>
     <p class="mut">La experiencia de cada monstruo la ganan los dos. El oro y los objetos son de quien los recoge. Si un guardián cae, los dos reciben su fragmento.</p>
-    <div class="btns"><button class="btn sec" data-a="coop:leave">Salir del cooperativo</button></div>`;
+    ${tradeBox()}<div class="btns"><button class="btn sec" data-a="coop:leave">Salir del cooperativo</button></div>`;
   }
   if (st === 'opening') return `<h2>Cooperativo</h2><p>Abriendo la sala...</p><div class="btns"><button class="btn sec" data-a="coop:cancel">Cancelar</button></div>`;
   if (st === 'waiting') return `<h2>Cooperativo</h2><p>Código de tu sala:</p><p style="font-size:44px;font-weight:700;letter-spacing:10px;margin:4px 0;color:var(--acc)">${CO.code}</p>
@@ -129,7 +129,7 @@ function tabCoop() {
     <div class="btns"><button class="btn sec" data-a="coop:cancel">Cerrar la sala</button></div>`;
   if (st === 'joining') return `<h2>Cooperativo</h2><p>Buscando la sala ${esc(CO.code)}...</p><div class="btns"><button class="btn sec" data-a="coop:cancel">Cancelar</button></div>`;
   return `<h2>Cooperativo en línea</h2>
-  <p>Juega con alguien en otro teléfono o computador. Uno crea la sala y el otro se une con el código. Cada uno conserva su nivel, sus armas y su bolsa.</p>${er}
+  <p>Juega con alguien en otro teléfono o computador. Uno crea la sala y el otro se une con el código. Cada uno conserva su nivel, sus armas y su bolsa.</p>${er}${recoBox()}
   <h3>Tu nombre</h3><input id="coName" maxlength="12" placeholder="Jugador" value="${esc(CO.name)}" style="${inp};width:min(240px,70vw)">
   <div class="btns"><button class="btn" data-a="coop:host">Crear sala</button></div>
   <h3>Unirse a una sala</h3><div class="btns" style="align-items:center"><input id="coCode" maxlength="4" placeholder="CÓDIGO" autocapitalize="characters" autocomplete="off" value="${esc(CO.codeIn)}" style="${inp};width:140px;text-transform:uppercase;letter-spacing:4px;font-size:20px"><button class="btn" data-a="coop:join">Unirse</button></div>
@@ -172,8 +172,8 @@ function snapshot() {
   return m;
 }
 function coopTick() {
+  if (CO.on && performance.now() - CO.lastRx > 12000) { coopLost(); return; }
   if (!CO.conn || !CO.conn.open) return;
-  if (CO.on && performance.now() - CO.lastRx > 12000) { coopEnd('Se perdió la conexión con ' + (CO.R ? CO.R.n : 'tu compañero') + '.'); return; }
   if (!CO.on || !started || !S) return;
   const dc = CO.conn.dataChannel; if (dc && dc.bufferedAmount > 200000) return;
   coopSend(CO.role === 'host' ? snapshot() : myState());
@@ -188,6 +188,7 @@ function onMsg(m) {
   const t = m.t;
   if (t === 'full') { coopFail('Esa sala ya tiene dos jugadores.'); return; }
   if (t === 'hi') { if (!CO.on) coopStart(m); return; }
+  if (t === 'give') { if (CO.on) coopGot(m); return; }
   if (!CO.on) return;
   if (t === 'bye') { coopEnd((CO.R ? CO.R.n : 'Tu compañero') + ' salió del cooperativo.'); return; }
   if (t === 'st') { readState(m); return; }

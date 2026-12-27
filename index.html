@@ -1758,7 +1758,7 @@ function loadPeer(cb) {
 }
 function peerOpts() { return Object.assign({ debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] } }, window.ECOS_PEER_OPTS || {}); }
 function newCode() { let s = ''; for (let i = 0; i < 4; i++) s += CODECH[Math.floor(Math.random() * CODECH.length)]; return s; }
-function coopFail(msg) { coopClose(); CO.st = 'idle'; CO.err = msg; coopRefresh(); }
+function coopFail(msg) { coopClose(); CO.st = 'idle'; if (CO.reco) { CO.err = ''; setTimeout(coopRetry, 4000); } else CO.err = msg; coopRefresh(); }
 function coopClose() {
   clearInterval(CO.timer); CO.timer = 0; clearTimeout(CO.joinT);
   const c = CO.conn, p = CO.peer; CO.conn = null; CO.peer = null;
@@ -1803,7 +1803,7 @@ function setupConn(c) {
   CO.conn = c;
   c.on('open', () => { if (CO.conn !== c) return; CO.lastRx = performance.now(); coopSend(helloMsg()); });
   c.on('data', m => { if (CO.conn !== c) return; CO.lastRx = performance.now(); try { onMsg(m); } catch (e) { console.warn(e); } });
-  c.on('close', () => { if (CO.conn !== c) return; if (CO.on) coopEnd('Se perdió la conexión con ' + (CO.R ? CO.R.n : 'tu compañero') + '.'); else if (CO.role === 'host') { CO.conn = null; } else coopFail('Se cortó la conexión.'); });
+  c.on('close', () => { if (CO.conn !== c) return; if (CO.on) coopLost(); else if (CO.role === 'host') { CO.conn = null; } else coopFail('Se cortó la conexión.'); });
   c.on('error', () => { });
 }
 function helloMsg() { return { t: 'hi', v: 1, tm: Math.round(S.time), n: coopName(), lv: S.lvl, pb: Object.keys(S.bosses), x: Math.round(P.x), y: Math.round(P.y), dun: !!DUN }; }
@@ -1813,7 +1813,7 @@ function coopStart(m) {
   CO.on = true; CO.st = 'on'; CO.err = ''; CO.R = newRemote(m); setPB(m.pb); clearTimeout(CO.joinT);
   clearInterval(CO.timer); CO.timer = setInterval(coopTick, 80);
   if (CO.role === 'guest') { CO.htime = m.tm != null ? m.tm : null; if (!m.dun && !DUN) placeNear(m.x, m.y); }
-  toast(CO.R.n + (CO.role === 'host' ? ' se unió a tu partida' : ': ¡conectados!'), 'lvl'); sfx('evo'); coopRefresh();
+  toast(CO.R.n + (CO.role === 'host' ? ' se unió a tu partida' : CO.reco ? ': ¡volvieron a conectarse!' : ': ¡conectados!'), 'lvl'); CO.reco = null; sfx('evo'); coopRefresh();
 }
 function coopEnd(msg) {
   const wasGuest = CO.role === 'guest', name = CO.R ? CO.R.n : 'Tu compañero';
@@ -1838,8 +1838,8 @@ function coopAct(v) {
   const cd = document.getElementById('coCode'); if (cd) CO.codeIn = cd.value;
   if (v === 'host') coopHost();
   else if (v === 'join') coopJoin();
-  else if (v === 'cancel') { coopClose(); CO.st = 'idle'; CO.role = null; CO.err = ''; }
-  else if (v === 'leave') { coopSend({ t: 'bye' }); setTimeout(() => coopEnd(''), 150); }
+  else if (v === 'cancel') { CO.reco = null; coopClose(); CO.st = 'idle'; CO.role = null; CO.err = ''; }
+  else if (v === 'leave') { CO.reco = null; coopSend({ t: 'bye' }); setTimeout(() => coopEnd(''), 150); }
 }
 function tabCoop() {
   const st = CO.st, er = CO.err ? `<p style="color:var(--bad)">${esc(CO.err)}</p>` : '';
@@ -1848,7 +1848,7 @@ function tabCoop() {
     return `<h2>Cooperativo</h2><p>Juegas con <b>${esc(CO.R.n)}</b> (Nv ${CO.R.lv}).</p>
     <p class="mut">${CO.role === 'host' ? 'Tú creaste la sala: los monstruos, los jefes y las mazmorras siguen tu partida. Cuando entras a una mazmorra o bajas un piso, tu compañero va contigo.' : 'Estás en la partida de tu compañero. Cuando entra a una mazmorra o baja un piso, tú vas con él. Tu nivel, tus armas, tu oro y tu bolsa se guardan en tu propia partida.'}</p>
     <p class="mut">La experiencia de cada monstruo la ganan los dos. El oro y los objetos son de quien los recoge. Si un guardián cae, los dos reciben su fragmento.</p>
-    <div class="btns"><button class="btn sec" data-a="coop:leave">Salir del cooperativo</button></div>`;
+    ${tradeBox()}<div class="btns"><button class="btn sec" data-a="coop:leave">Salir del cooperativo</button></div>`;
   }
   if (st === 'opening') return `<h2>Cooperativo</h2><p>Abriendo la sala...</p><div class="btns"><button class="btn sec" data-a="coop:cancel">Cancelar</button></div>`;
   if (st === 'waiting') return `<h2>Cooperativo</h2><p>Código de tu sala:</p><p style="font-size:44px;font-weight:700;letter-spacing:10px;margin:4px 0;color:var(--acc)">${CO.code}</p>
@@ -1856,7 +1856,7 @@ function tabCoop() {
     <div class="btns"><button class="btn sec" data-a="coop:cancel">Cerrar la sala</button></div>`;
   if (st === 'joining') return `<h2>Cooperativo</h2><p>Buscando la sala ${esc(CO.code)}...</p><div class="btns"><button class="btn sec" data-a="coop:cancel">Cancelar</button></div>`;
   return `<h2>Cooperativo en línea</h2>
-  <p>Juega con alguien en otro teléfono o computador. Uno crea la sala y el otro se une con el código. Cada uno conserva su nivel, sus armas y su bolsa.</p>${er}
+  <p>Juega con alguien en otro teléfono o computador. Uno crea la sala y el otro se une con el código. Cada uno conserva su nivel, sus armas y su bolsa.</p>${er}${recoBox()}
   <h3>Tu nombre</h3><input id="coName" maxlength="12" placeholder="Jugador" value="${esc(CO.name)}" style="${inp};width:min(240px,70vw)">
   <div class="btns"><button class="btn" data-a="coop:host">Crear sala</button></div>
   <h3>Unirse a una sala</h3><div class="btns" style="align-items:center"><input id="coCode" maxlength="4" placeholder="CÓDIGO" autocapitalize="characters" autocomplete="off" value="${esc(CO.codeIn)}" style="${inp};width:140px;text-transform:uppercase;letter-spacing:4px;font-size:20px"><button class="btn" data-a="coop:join">Unirse</button></div>
@@ -1899,8 +1899,8 @@ function snapshot() {
   return m;
 }
 function coopTick() {
+  if (CO.on && performance.now() - CO.lastRx > 12000) { coopLost(); return; }
   if (!CO.conn || !CO.conn.open) return;
-  if (CO.on && performance.now() - CO.lastRx > 12000) { coopEnd('Se perdió la conexión con ' + (CO.R ? CO.R.n : 'tu compañero') + '.'); return; }
   if (!CO.on || !started || !S) return;
   const dc = CO.conn.dataChannel; if (dc && dc.bufferedAmount > 200000) return;
   coopSend(CO.role === 'host' ? snapshot() : myState());
@@ -1915,6 +1915,7 @@ function onMsg(m) {
   const t = m.t;
   if (t === 'full') { coopFail('Esa sala ya tiene dos jugadores.'); return; }
   if (t === 'hi') { if (!CO.on) coopStart(m); return; }
+  if (t === 'give') { if (CO.on) coopGot(m); return; }
   if (!CO.on) return;
   if (t === 'bye') { coopEnd((CO.R ? CO.R.n : 'Tu compañero') + ' salió del cooperativo.'); return; }
   if (t === 'st') { readState(m); return; }
@@ -3076,6 +3077,93 @@ function drawCrop(ti, X, Y) {
   for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++) { const x = X + 5 + k * 4, y = Y + 2 + r * 4, h = 1 + Math.round(p * 3); R(x, y - h, 1, h, '#3a9a4a'); if (p >= 1) R(x - 1 + ((T * 2 + k) | 0) % 2 * 0, y - h - 1, 2, 2, c.col); else if (p > .5) R(x, y - h, 1, 1, shade(c.col, -.3)); }
   if (p >= 1 && (T * 3 | 0) % 2) R(X + 15, Y - 12, 2, 5, '#ffe14a');
 }
+// ======= copia de partida, reconexión del cooperativo e intercambio de objetos =======
+// ---- copia de partida por código o archivo ----
+const b64e = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const b64d = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+async function zip(str, dir) {
+  if (!window.CompressionStream) return null;
+  const st = new Blob([str]).stream().pipeThrough(dir ? new DecompressionStream('deflate-raw') : new CompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(st).arrayBuffer());
+}
+async function saveCode() {
+  saveGame(); const js = JSON.stringify(S), z = await zip(js).catch(() => null);
+  return z ? 'EA1-' + b64e(z) : 'EA0-' + b64e(new TextEncoder().encode(js));
+}
+async function readCode(code) {
+  code = String(code || '').replace(/\s+/g, ''); const p = code.slice(0, 4), body = code.slice(4);
+  if (p === 'EA1-') { const u = await zip(b64d(body), true); return JSON.parse(new TextDecoder().decode(u)); }
+  if (p === 'EA0-') return JSON.parse(new TextDecoder().decode(b64d(body)));
+  if (code[0] === '{') return JSON.parse(code);
+  throw new Error('code');
+}
+let SCODE = '', SMSG = '';
+function askLoad(d) {
+  const s = sanitize(d); if (!s) { SMSG = 'Esa copia no es una partida de Ecos del Alba.'; renderMenu(); return; }
+  closeMenu();
+  dialog([{ n: 'Copia de partida', t: 'Esta copia tiene a Nilo en nivel ' + s.lvl + ', con ' + s.gold + ' de oro y ' + Object.keys(s.bosses).length + ' guardianes vencidos. Si la cargas, reemplaza tu partida actual en este teléfono.', o: [['Cargar esta partida', () => { try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) { } S = null; location.reload(); }], ['Cancelar', null]] }]);
+}
+XACTS.svcode = async () => { try { SCODE = await saveCode(); SMSG = ''; try { await navigator.clipboard.writeText(SCODE); SMSG = 'Código copiado. Guárdalo en una nota o mándatelo por mensaje.'; } catch (e) { SMSG = 'Copia el código de abajo y guárdalo en una nota.'; } } catch (e) { SMSG = 'No se pudo crear el código.'; } renderMenu(); };
+XACTS.svfile = async () => {
+  saveGame(); const d = new Date(), name = 'ecos-del-alba-nv' + S.lvl + '-' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '.json';
+  const url = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  SMSG = 'Se descargó ' + name + '. Guárdalo donde quieras.'; renderMenu();
+};
+XACTS.svload = () => { const el = document.getElementById('svIn'), v = el ? el.value.trim() : ''; if (!v) { SMSG = 'Pega primero un código de partida.'; renderMenu(); return; } readCode(v).then(askLoad).catch(() => { SMSG = 'Ese código no se pudo leer. Revisa que esté completo.'; renderMenu(); }); };
+XACTS.svpick = () => { const f = document.getElementById('svFile'); if (f) f.click(); };
+document.addEventListener('change', e => {
+  if (e.target.id !== 'svFile' || !e.target.files || !e.target.files[0]) return;
+  const r = new FileReader(); r.onload = () => { try { askLoad(JSON.parse(r.result)); } catch (er) { SMSG = 'Ese archivo no es una partida de Ecos del Alba.'; renderMenu(); } }; r.readAsText(e.target.files[0]);
+});
+function saveBox() {
+  const inp = 'background:#0c141a;border:2px solid #f0dfae66;color:var(--ink);padding:6px 8px;font:12px monospace;width:100%;min-height:64px;user-select:text;-webkit-user-select:text;box-sizing:border-box';
+  return `<h3>Copia de partida</h3><p class="mut">Guarda una copia para no perder tu partida o para pasarla a otro teléfono o navegador.</p>
+  <div class="btns"><button class="btn" data-a="svcode:0">Copiar código</button><button class="btn sec" data-a="svfile:0">Descargar archivo</button></div>
+  ${SCODE ? `<textarea readonly style="${inp}" onclick="this.select()">${esc(SCODE)}</textarea>` : ''}${SMSG ? `<p style="color:var(--acc)">${esc(SMSG)}</p>` : ''}
+  <p class="mut">Para cargar una copia, pega el código o elige el archivo:</p><textarea id="svIn" placeholder="Pega aquí el código" style="${inp}"></textarea>
+  <div class="btns"><button class="btn sec" data-a="svload:0">Cargar código</button><button class="btn sec" data-a="svpick:0">Elegir archivo</button></div><input type="file" id="svFile" accept=".json,application/json" style="display:none">`;
+}
+
+// ---- reconexión automática ----
+function coopLost() {
+  const name = CO.R ? CO.R.n : 'tu compañero';
+  if (CO.role === 'host') {
+    clearInterval(CO.timer); CO.timer = 0; const c = CO.conn; CO.conn = null; try { if (c) c.close(); } catch (e) { }
+    CO.on = false; CO.R = null; CO.RM = null; CO.pend = {}; CO.fx = []; CO.br = []; CO.pb = {}; applyGates();
+    const open = CO.peer && !CO.peer.destroyed; CO.st = open ? 'waiting' : 'idle'; if (!open) CO.role = null;
+    toast('Se cortó la conexión con ' + name + (open ? '. Tu sala ' + CO.code + ' sigue abierta para que vuelva' : ''), 'evo'); saveGame(); coopRefresh(); return;
+  }
+  const code = CO.code; coopEnd('Se cortó la conexión con ' + name + '. Intentando volver a la sala ' + code + '...');
+  CO.reco = { code, n: 0 }; setTimeout(coopRetry, 2500);
+}
+function coopRetry() {
+  const r = CO.reco; if (!r || CO.on || CO.st !== 'idle') return;
+  if (r.n++ >= 6) { CO.reco = null; CO.err = 'No pude volver a la sala ' + r.code + '. Revisen su internet y vuelve a unirte.'; coopRefresh(); return; }
+  CO.codeIn = r.code; coopJoin();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && CO.reco && CO.st === 'idle') setTimeout(coopRetry, 800); });
+function recoBox() { return CO.reco ? `<p style="color:var(--acc)">Intentando volver a la sala ${esc(CO.reco.code)} (intento ${CO.reco.n} de 6)...</p><div class="btns"><button class="btn sec" data-a="coop:cancel">Dejar de intentar</button></div>` : ''; }
+
+// ---- intercambio de objetos ----
+let TRQ = 1;
+function tradeBox() {
+  const ks = Object.keys(S.inv).filter(k => S.inv[k] > 0);
+  return `<h3>Dar objetos a ${esc(CO.R.n)}</h3><p class="mut">Lo que das sale de tu bolsa y llega a la de tu compañero. Para intercambiar, cada uno da lo suyo.</p>
+  <div class="btns"><span class="mut">Cantidad:</span>${[1, 5].map(n => `<button class="btn${TRQ === n ? '' : ' sec'}" data-a="trq:${n}">${n}</button>`).join('')}<button class="btn sec" data-a="trg:50">Dar 50 de oro</button><button class="btn sec" data-a="trg:200">Dar 200 de oro</button></div>
+  <div class="mats">${ks.map(k => `<div class="mat"><span>${esc(ITEMS[k].n)} ×${S.inv[k]}</span><button class="btn" data-a="tri:${k}">Dar</button></div>`).join('')}${S.gearInv.map((g, i) => `<div class="mat"><span>${esc(GEAR[g].n)}<br><span class="mut">Equipo guardado</span></span><button class="btn" data-a="trq2:${i}">Dar</button></div>`).join('')}</div>`;
+}
+XACTS.trq = v => { TRQ = +v === 5 ? 5 : 1; };
+XACTS.tri = v => { if (!CO.on || !S.inv[v]) return; const n = Math.min(TRQ, S.inv[v]); S.inv[v] -= n; if (!S.inv[v]) delete S.inv[v]; coopSend({ t: 'give', k: 'item', id: v, n }); sfx('item'); toast('Le diste ' + ITEMS[v].n + (n > 1 ? ' ×' + n : '') + ' a ' + CO.R.n); saveGame(); };
+XACTS.trg = v => { v = +v; if (!CO.on || S.gold < v) { toast('No te alcanza el oro'); return; } S.gold -= v; coopSend({ t: 'give', k: 'gold', n: v }); sfx('coin'); toast('Le diste ' + v + ' de oro a ' + CO.R.n); saveGame(); };
+XACTS.trq2 = v => { const g = S.gearInv[+v]; if (!CO.on || !g) return; S.gearInv.splice(+v, 1); coopSend({ t: 'give', k: 'gear', id: g }); sfx('item'); toast('Le diste ' + GEAR[g].n + ' a ' + CO.R.n); saveGame(); };
+function coopGot(m) {
+  const who = CO.R ? CO.R.n : 'Tu compañero';
+  if (m.k === 'item' && ITEMS[m.id]) { const n = clamp(m.n | 0, 1, 99); addItem(m.id, n); toast(who + ' te dio ' + ITEMS[m.id].n + (n > 1 ? ' ×' + n : ''), 'evo'); }
+  else if (m.k === 'gold') { const n = clamp(m.n | 0, 0, 100000); S.gold += n; toast(who + ' te dio ' + n + ' de oro', 'evo'); }
+  else if (m.k === 'gear' && GEAR[m.id]) { S.gearInv.push(m.id); toast(who + ' te dio ' + GEAR[m.id].n + '. Míralo en Menú, Equipo', 'evo'); }
+  else return;
+  sfx('item'); saveGame(); if (menuOpen) renderMenu();
+}
 // ================= app instalable (solo en la versión publicada en internet) =================
 let installEvt = null, APP_OK = false;
 const isApp = () => { try { return matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
@@ -3311,7 +3399,7 @@ function tabAjustes() {
   <h3>Controles</h3><p>Pantalla táctil: arrastra en la mitad izquierda para moverte. Atacar sirve también para hablar y abrir cofres. Tres toques seguidos hacen un combo y el tercero pega más fuerte. Mantén Atacar hasta que brille y suelta para un golpe cargado (giro o disparo que atraviesa). Bloquear reduce el daño, y si lo tocas justo antes del golpe haces una parada: aturde al enemigo, devuelve proyectiles y tu siguiente ataque es un contraataque crítico. Rodar esquiva y Poción cura.</p><p>Teclado: WASD o flechas para moverte, Espacio o J para atacar e interactuar, F o U para bloquear, K o Mayús para rodar, Q para poción, Tab o I para el menú, M para la música.</p>
   <p class="mut">La partida se guarda sola cada minuto, al descansar en la fogata y al vencer a un guardián. Se guarda solo en este navegador. Si sales del juego dentro de una mazmorra, vuelves a su entrada.</p>
   ${!APP_OK ? '' : '<h3>App</h3>'}${!APP_OK ? '' : isApp() ? '<p class="mut">Estás jugando en la app instalada. Funciona sin internet, salvo el cooperativo.</p>' : `<p class="mut">Instala el juego para abrirlo desde un ícono, en pantalla completa y sin internet. Tu partida se mantiene.</p><div class="btns"><button class="btn${installEvt ? '' : ' sec'}" data-a="install">Instalar como app</button></div>`}
-  <h3>Partida</h3><button class="btn sec" style="border-color:#ff7a6a" data-a="${delArm ? 'del2' : 'del'}">${delArm ? 'Toca otra vez para borrar todo' : 'Borrar partida'}</button>`;
+  ${saveBox()}<h3>Partida</h3><button class="btn sec" style="border-color:#ff7a6a" data-a="${delArm ? 'del2' : 'del'}">${delArm ? 'Toca otra vez para borrar todo' : 'Borrar partida'}</button>`;
 }
 function renderMenu() {
   $('tabs').innerHTML = tabs().map(([k, n]) => `<button class="${k === mTab ? 'on' : ''}" data-a="tab:${k}">${n}</button>`).join('');
