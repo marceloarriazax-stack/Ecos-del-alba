@@ -78,6 +78,10 @@ function sfx(n) {
     case 'boom': tone(t, 90, .35, 'sine', .7, d, 30); noise(t, .25, .3, d, 200); break;
     case 'dead': [392, 330, 262, 196].forEach((f, i) => tone(t + i * .18, f, .25, 'triangle', .35, d)); break;
     case 'ui': tone(t, 700, .04, 'square', .12, d); break;
+    case 'parry': tone(t, 1320, .12, 'triangle', .35, d, 1760); tone(t + .05, 1980, .18, 'sine', .25, d); noise(t, .06, .25, d, 4000); break;
+    case 'block': tone(t, 520, .06, 'square', .15, d, 380); noise(t, .05, .2, d, 2500); break;
+    case 'charged': tone(t, 660, .08, 'triangle', .3, d, 990); tone(t + .07, 990, .12, 'triangle', .3, d, 1320); break;
+    case 'crit': tone(t, 260, .09, 'square', .3, d, 90); noise(t, .09, .3, d, 900); tone(t, 1200, .05, 'triangle', .2, d, 600); break;
   }
 }
 function setAudioPrefs() { if (AU.mg) AU.mg.gain.value = AU.music ? .13 : 0; if (AU.sg) AU.sg.gain.value = AU.sfx ? .32 : 0; try { localStorage.setItem('ecosAlba_audio', JSON.stringify({ m: AU.music, s: AU.sfx })); } catch (e) { } }
@@ -107,7 +111,7 @@ let dq = [], dEnd = null, dlgOpen = false;
 function dialog(pages, onEnd) { dq = pages.slice(); dEnd = onEnd || null; dlgOpen = true; input.atkHeld = false; showPage(); updPause(); }
 function showPage() {
   const p = dq[0]; if (!p) { $('dlg').classList.add('hidden'); dlgOpen = false; updPause(); const f = dEnd; dEnd = null; if (f) f(); return; }
-  $('dlg').classList.remove('hidden'); $('dlgName').textContent = p.n || ''; $('dlgText').textContent = p.t; const o = $('dlgOpts'); o.innerHTML = '';
+  $('dlg').classList.remove('hidden'); $('dlgName').textContent = p.n || ''; setPortrait(p.n); $('dlgText').textContent = p.t; const o = $('dlgOpts'); o.innerHTML = '';
   $('dlgMore').classList.toggle('hidden', !!p.o);
   if (p.o) p.o.forEach(([lab, fn], i) => { const b = document.createElement('button'); b.className = 'btn' + (i ? ' sec' : ''); b.textContent = lab; b.onclick = ev => { ev.stopPropagation(); dq = []; $('dlg').classList.add('hidden'); dlgOpen = false; dEnd = null; updPause(); sfx('ui'); if (fn) fn(); }; o.appendChild(b); });
 }
@@ -201,10 +205,10 @@ function tabTienda() {
   <h3>Objetos y materiales</h3><div class="mats">${SHOP.map(k => { const it = ITEMS[k]; return `<div class="mat"><span><span class="dot" style="background:${it.mat ? matCol(it.mat) : '#ff8a7a'}"></span>${esc(it.n)} · ${it.price} oro<br><span class="mut">${it.mat ? matDesc(it.mat) : esc(it.d)} · tienes ${S.inv[k] || 0}</span></span><button class="btn" data-a="buy:${k}" ${S.gold < it.price ? 'disabled' : ''}>Comprar</button></div>`; }).join('')}</div>`;
 }
 function tabAjustes() {
-  return `<h2>Ajustes</h2><div class="btns"><button class="btn${AU.music ? '' : ' sec'}" data-a="mus">Música: ${AU.music ? 'sí' : 'no'}</button><button class="btn${AU.sfx ? '' : ' sec'}" data-a="sfxt">Efectos: ${AU.sfx ? 'sí' : 'no'}</button><button class="btn sec" data-a="save">Guardar ahora</button><button class="btn sec" data-a="fire">Volver a la hoguera</button><button class="btn${PERF.eco ? '' : ' sec'}" data-a="eco">Ahorro de batería: ${PERF.eco ? 'sí' : 'no'}</button></div>
+  return `<h2>Ajustes</h2><div class="btns"><button class="btn${AU.music ? '' : ' sec'}" data-a="mus">Música: ${AU.music ? 'sí' : 'no'}</button><button class="btn${AU.sfx ? '' : ' sec'}" data-a="sfxt">Efectos: ${AU.sfx ? 'sí' : 'no'}</button><button class="btn sec" data-a="save">Guardar ahora</button><button class="btn sec" data-a="fire">Volver a la hoguera</button><button class="btn sec" data-a="rep">Mantener Atacar: ${CTL.rep ? 'repite' : 'carga'}</button><button class="btn${PERF.eco ? '' : ' sec'}" data-a="eco">Ahorro de batería: ${PERF.eco ? 'sí' : 'no'}</button></div>
   <p class="mut">Volver a la hoguera te lleva junto al fuego del último pueblo donde descansaste, sin perder nada. Úsalo si quedas atrapado.</p>
   <p class="mut">El ahorro de batería limita el juego a 30 imágenes por segundo, acerca un poco la cámara y quita contornos, brillos y parte de las partículas. Se nota menos fluido pero gasta menos y va más parejo en celulares.</p>
-  <h3>Controles</h3><p>Pantalla táctil: arrastra en la mitad izquierda para moverte. Atacar (mantén pulsado para atacar seguido, también sirve para hablar y abrir cofres), Rodar para esquivar y Poción para curarte.</p><p>Teclado: WASD o flechas para moverte, Espacio o J para atacar e interactuar, K o Mayús para rodar, Q para poción, Tab o I para el menú, M para la música.</p>
+  <h3>Controles</h3><p>Pantalla táctil: arrastra en la mitad izquierda para moverte. Atacar sirve también para hablar y abrir cofres. Tres toques seguidos hacen un combo y el tercero pega más fuerte. Mantén Atacar hasta que brille y suelta para un golpe cargado (giro o disparo que atraviesa). Bloquear reduce el daño, y si lo tocas justo antes del golpe haces una parada: aturde al enemigo, devuelve proyectiles y tu siguiente ataque es un contraataque crítico. Rodar esquiva y Poción cura.</p><p>Teclado: WASD o flechas para moverte, Espacio o J para atacar e interactuar, F o U para bloquear, K o Mayús para rodar, Q para poción, Tab o I para el menú, M para la música.</p>
   <p class="mut">La partida se guarda sola cada minuto, al descansar en la fogata y al vencer a un guardián. Se guarda solo en este navegador. Si sales del juego dentro de una mazmorra, vuelves a su entrada.</p>
   ${!APP_OK ? '' : '<h3>App</h3>'}${!APP_OK ? '' : isApp() ? '<p class="mut">Estás jugando en la app instalada. Funciona sin internet, salvo el cooperativo.</p>' : `<p class="mut">Instala el juego para abrirlo desde un ícono, en pantalla completa y sin internet. Tu partida se mantiene.</p><div class="btns"><button class="btn${installEvt ? '' : ' sec'}" data-a="install">Instalar como app</button></div>`}
   <h3>Partida</h3><button class="btn sec" style="border-color:#ff7a6a" data-a="${delArm ? 'del2' : 'del'}">${delArm ? 'Toca otra vez para borrar todo' : 'Borrar partida'}</button>`;
@@ -234,7 +238,8 @@ function menuAct(a) {
   else if (k === 'mus') { AU.music = !AU.music; setAudioPrefs(); }
   else if (k === 'sfxt') { AU.sfx = !AU.sfx; setAudioPrefs(); }
   else if (k === 'save') { saveGame(); toast('Partida guardada'); }
-  else if (k === 'eco') { PERF.eco = !PERF.eco; try { localStorage.setItem('ecosAlba_perf', JSON.stringify(PERF)); } catch (e) { } resize(); snapCam(); }
+  else if (k === 'rep') { CTL.rep = !CTL.rep; try { localStorage.setItem('ecosAlba_perf', JSON.stringify({ eco: PERF.eco, rep: CTL.rep })); } catch (e) { } }
+  else if (k === 'eco') { PERF.eco = !PERF.eco; try { localStorage.setItem('ecosAlba_perf', JSON.stringify({ eco: PERF.eco, rep: CTL.rep })); } catch (e) { } resize(); snapCam(); }
   else if (k === 'coop') coopAct(v);
   else if (k === 'install') doInstall();
   else if (k === 'fire') { closeMenu(); goToFire(); return; }
@@ -280,7 +285,7 @@ function sanitize(d) {
 let touchUI = false;
 function enableTouch() { if (touchUI) return; touchUI = true; if (started) $('touch').classList.remove('hidden'); }
 if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) touchUI = true;
-const KEYMAP = { Space: 'atk', KeyJ: 'atk', KeyE: 'atk', Enter: 'atk', KeyK: 'roll', ShiftLeft: 'roll', ShiftRight: 'roll', KeyL: 'roll', KeyQ: 'pot' };
+const KEYMAP = { KeyF: 'blk', KeyU: 'blk', Space: 'atk', KeyJ: 'atk', KeyE: 'atk', Enter: 'atk', KeyK: 'roll', ShiftLeft: 'roll', ShiftRight: 'roll', KeyL: 'roll', KeyQ: 'pot' };
 addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) { if (e.code === 'Enter') e.target.blur(); return; }
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
@@ -290,10 +295,10 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') { AU.music = !AU.music; setAudioPrefs(); toast('Música: ' + (AU.music ? 'sí' : 'no')); return; }
   if (menuOpen || !started) return;
   input.keys[e.code] = true; const a = KEYMAP[e.code];
-  if (a === 'atk') { if (!e.repeat) input.atk = true; input.atkHeld = true; } else if (a === 'roll') input.roll = true; else if (a === 'pot' && !e.repeat) input.pot = true;
+  if (a === 'atk') { if (!e.repeat) input.atk = true; input.atkHeld = true; } else if (a === 'blk') input.blk = true; else if (a === 'roll') input.roll = true; else if (a === 'pot' && !e.repeat) input.pot = true;
 });
-addEventListener('keyup', e => { input.keys[e.code] = false; if (KEYMAP[e.code] === 'atk') input.atkHeld = false; });
-addEventListener('blur', () => { input.keys = {}; input.atkHeld = false; input.mx = input.my = 0; });
+addEventListener('keyup', e => { input.keys[e.code] = false; if (KEYMAP[e.code] === 'atk') input.atkHeld = false; if (KEYMAP[e.code] === 'blk') input.blk = false; });
+addEventListener('blur', () => { input.keys = {}; input.atkHeld = false; input.blk = false; input.mx = input.my = 0; });
 // joystick táctil
 let joyId = null, jbx = 0, jby = 0;
 const jz = $('joyZone'), joy = $('joy'), knob = $('knob');
@@ -304,6 +309,7 @@ jz.addEventListener('pointerup', joyEnd); jz.addEventListener('pointercancel', j
 function tbtn(id, down, up) { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); auInit(); b.classList.add('on'); down(); }); const u = e => { b.classList.remove('on'); if (up) up(); }; b.addEventListener('pointerup', u); b.addEventListener('pointercancel', u); b.addEventListener('pointerleave', u); b.addEventListener('contextmenu', e => e.preventDefault()); }
 tbtn('bA', () => { if (dlgOpen) { advDialog(); return; } input.atk = true; input.atkHeld = true; }, () => { input.atkHeld = false; });
 tbtn('bB', () => { input.roll = true; });
+tbtn('bG', () => { if (dlgOpen) return; input.blk = true; }, () => { input.blk = false; });
 tbtn('bP', () => { input.pot = true; });
 addEventListener('touchstart', () => enableTouch(), { passive: true });
 document.addEventListener('contextmenu', e => { if (e.target.closest('#touch')) e.preventDefault(); });
@@ -325,7 +331,8 @@ function frame(ts) {
   requestAnimationFrame(frame);
   if (document.hidden) { last = ts; return; }
   if (PERF.eco && ts - last < 30) return;
-  const raw = (ts - last) / 1000 || 0, dt = Math.min(PERF.eco ? .07 : .05, raw); last = ts; T += dt;
+  const raw = (ts - last) / 1000 || 0, rdt = Math.min(PERF.eco ? .07 : .05, raw); last = ts; T += rdt;
+  let dt = rdt; if (HS > 0) { HS -= rdt; dt = rdt * .06; }
   if (started && !paused && !PERF.eco && !fpsHint && raw > 0 && raw < 1) { fpsAcc += raw; fpsN++; if (fpsN >= 240) { if (fpsAcc / fpsN > .026) { fpsHint = true; toast('Si el juego va lento, activa Ahorro de batería en Menú, Ajustes'); } fpsAcc = 0; fpsN = 0; } }
   const guest = CO.on && CO.role === 'guest', sim = started && (!paused || (CO.on && CO.role === 'host'));
   if (started && !paused) { S.time += dt; updPlayer(dt); updMinion(dt); }
@@ -345,7 +352,7 @@ function frame(ts) {
     expT -= dt; if (expT <= 0) { expT = .5; explore(); }
     saveT += dt; if (saveT > 60) { saveT = 0; saveGame(); }
   }
-  updParts(dt); shake = Math.max(0, shake - dt);
+  updParts(dt); shake = Math.max(0, shake - rdt);
   if (started) { const tx = P.x - view.w / 2, ty = P.y - 8 - view.h / 2, k = 1 - Math.exp(-dt * 9); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; clampCam(); }
   else { cam.x = CX * 16 - view.w / 2 + Math.sin(T * .07) * 160; cam.y = CY * 16 - view.h / 2 + Math.cos(T * .05) * 70; clampCam(); }
   render(); if (started) hud(dt);
@@ -375,7 +382,8 @@ function beginPlay(save) {
       { n: 'Anciana Merel', t: 'Los caminos forman una ruta de cinco pueblos. Cada uno tiene su mazmorra, y el sello hacia el siguiente pueblo solo se rompe al liberar a su guardián.' },
       { n: 'Anciana Merel', t: 'En cada mazmorra hay también una reliquia de los antiguos forjadores. Las cinco son necesarias para reencender la Llama en el Santuario del Alba.' },
       ...(S.migrated ? [{ n: 'Anciana Merel', t: 'El valle cambió, pero tú conservas tu nivel, tus armas y tu bolsa. El camino empieza otra vez desde Alba.' }] : []),
-      { n: 'Anciana Merel', t: touchUI ? 'Arrastra en la mitad izquierda de la pantalla para moverte. Toca Atacar para golpear, Rodar para esquivar y Poción para curarte.' : 'Muévete con WASD o las flechas. Espacio ataca y sirve para hablar, K o Mayús rueda y Q usa una poción. Tab abre el menú.' },
+      { n: 'Anciana Merel', t: touchUI ? 'Arrastra en la mitad izquierda de la pantalla para moverte. Toca Atacar para golpear, Rodar para esquivar y Poción para curarte.' : 'Muévete con WASD o las flechas. Espacio ataca y sirve para hablar, F bloquea, K o Mayús rueda y Q usa una poción. Tab abre el menú.' },
+      { n: 'Anciana Merel', t: 'Un consejo de vieja guerrera: mantén Atacar para cargar un golpe fuerte, y bloquea justo cuando te vayan a golpear. Esa parada deja al enemigo aturdido y abierto a un contraataque.' },
       { n: 'Anciana Merel', t: 'Tu Espada de Rama crecerá contigo. Habla con Dalia, la herrera, para aprender a hacerla evolucionar.' },
       { n: 'Anciana Merel', t: 'Y no irás solo: te entrego a Guijarro, un pequeño gólem de piedra. Pelea a tu lado, crece contigo y puede evolucionar. Míralo en Menú, Espíritus.' },
       { n: 'Anciana Merel', t: 'Ten cuidado: los monstruos de ahora no perdonan. Esquiva rodando, cuida tus pociones y repara tu arma antes de que se rompa.' },
@@ -391,7 +399,7 @@ function showEnding() {
 function boot(hd) {
   ctx = $('c').getContext('2d');
   try { const a = JSON.parse(localStorage.getItem('ecosAlba_audio') || 'null'); if (a) { AU.music = a.m !== false; AU.sfx = a.s !== false; } } catch (e) { }
-  try { const pf = JSON.parse(localStorage.getItem('ecosAlba_perf') || 'null'); if (pf) PERF.eco = !!pf.eco; } catch (e) { }
+  try { const pf = JSON.parse(localStorage.getItem('ecosAlba_perf') || 'null'); if (pf) { PERF.eco = !!pf.eco; CTL.rep = !!pf.rep; } } catch (e) { }
   genWorld(); CHESTS.forEach(c => CHESTMAP[idx(c.x, c.y)] = c); findBuildSpots(); applyBuilds();
   genTiles(); genFringes(); genObjSprites(); genExtraSprites(); genSysSprites(); genLightSprites(); genMap(); initNpcs(); resize();
   const hot = hd && hd.save ? sanitize(hd.save) : null, ls = sanitize(readSave()), sv = hot || ls;
@@ -399,7 +407,7 @@ function boot(hd) {
   $('tNew').onclick = () => { if (sv && !$('tNew').dataset.sure) { $('tNew').dataset.sure = 1; $('tNew').textContent = 'Toca otra vez: se borra tu partida'; return; } beginPlay(null); };
   tc.onclick = () => beginPlay(sv);
   $('tInstall').onclick = () => doInstall(); updInstallBtn();
-  $('tHelp').innerHTML = touchUI ? '<span>Mejor en horizontal. Arrastra a la izquierda para moverte.</span><span>Atacar, Rodar y Poción a la derecha.</span>' : '<span>WASD o flechas: moverse · Espacio: atacar y hablar</span><span>K: rodar · Q: poción · Tab: menú · M: música</span>';
+  $('tHelp').innerHTML = touchUI ? '<span>Mejor en horizontal. Arrastra a la izquierda para moverte.</span><span>Atacar, Bloquear, Rodar y Poción a la derecha.</span>' : '<span>WASD o flechas: moverse · Espacio: atacar y hablar · F: bloquear</span><span>K: rodar · Q: poción · Tab: menú · M: música</span>';
   requestAnimationFrame(frame);
 }
 window.claude?.hot?.snapshot?.(() => S ? { save: JSON.parse(JSON.stringify(Object.assign({}, S, DUN ? { x: DUN.ret[0], y: DUN.ret[1] } : { x: P.x, y: P.y }))) } : {});

@@ -112,7 +112,7 @@ function commonStatus(e, dt) {
 }
 function damageEnemy(e, d, col) { if (e.hp <= 0) return; e.hp -= d; num(e.x, e.y - e.r * 2 - 6, String(d), col); if (e.hp <= 0) killEnemy(e); }
 function updEnemy(e, dt) {
-  commonStatus(e, dt); if (e.hp <= 0) return; TG = tgFor(e);
+  commonStatus(e, dt); if (e.hp <= 0) return; if (e.stun > 0) { e.stun -= dt; e.z = 0; e.st = 'idle'; e.kx *= Math.pow(.002, dt); e.ky *= Math.pow(.002, dt); moveE(e, e.kx * dt, e.ky * dt, Math.min(6, e.r * .7)); return; } TG = tgFor(e);
   const sf = e.slow > 0 ? .45 : 1, dx = TG.x - e.x, dy = TG.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
   e.calm = (e.calm || 0) - dt; const aggro = d < 155 && !TG.dead && e.calm <= 0 && !safeAt(TG.x, TG.y); let mvx = 0, mvy = 0; const sp = e.d.spd * sf, ai = e.d.ai;
   if (ai === 'hop') {
@@ -216,12 +216,13 @@ function updBoss(e, dt) {
 }
 function killEnemy(e) {
   if (e.dead) return; e.dead = true; e.hp = 0;
-  burst(e.x, e.y - e.r, e.boss ? e.b.col : '#ffffff', e.boss ? 60 : 12, e.boss ? 120 : 60);
+  burst(e.x, e.y - e.r, e.boss ? e.b.col : '#ffffff', e.boss ? 60 : 12, e.boss ? 120 : 60); ringFx(e.x, e.y - e.r, e.boss ? e.b.col : '#ffffff', e.boss ? 60 : e.r + 12, e.boss ? .6 : .25); if (e.boss) { FLASH = .8; hitStop(.25); }
   sfx(e.boss ? 'bossdie' : 'die');
   const xp = e.boss ? e.lvl * 45 : Math.round(e.d.xp * (1 + .25 * (e.lvl - 1)) * (e.elite ? 4 : 1));
   addXP(xp); addWXP(W(), Math.round(xp * .8)); addMXP(Math.round(xp * .6)); S.kills++; if (CO.on && CO.role === 'host') coopSend({ t: 'kill', xp });
   if (e.boss) { bossDefeated(e); return; }
   if (e.key) { drops.push({ x: e.x, y: e.y, kind: 'key', t: 0, z: 0, vz: 90 }); }
+  if (e.ow) championLoot(e);
   if (e.elite && DUN) { DUN.elite = false; toast('¡Venciste al guardián de la mazmorra! El cofre del tesoro ya se puede abrir', 'evo'); }
   const g = Math.round(ri(e.d.g[0], e.d.g[1]) * (1 + e.lvl * .08) * (e.elite ? 6 : 1)); if (g > 0 && (rnd() < .7 || e.elite)) drops.push({ x: e.x, y: e.y, kind: 'gold', v: g, t: 0, z: 0, vz: 60 });
   for (const [id, ch] of e.d.dr) if (rnd() < ch * (e.elite ? 4 : .45)) { drops.push({ x: e.x + (rnd() - .5) * 8, y: e.y + (rnd() - .5) * 6, kind: 'item', id, t: 0, z: 0, vz: 70 }); break; }
@@ -248,9 +249,10 @@ function bossDefeated(e) {
 }
 function hurtPlayer(dmg, fx, fy) {
   if (P.inv > 0 || P.dead || paused) return;
+  dmg = blockHit(dmg, fx, fy); if (dmg < 0) return;
   let d = Math.max(1, Math.round(dmg * (.9 + rnd() * .2) - defensa() * .45)); if (P.shield > 0) { d = Math.max(1, Math.round(d * .6)); burst(P.x, P.y - 10, '#fff1b8', 5, 30); }
-  S.hp -= d; P.inv = .65; P.hurt = .18; shake = Math.max(shake, .18);
-  const a = Math.atan2(P.y - fy, P.x - fx); P.kx = Math.cos(a) * 150; P.ky = Math.sin(a) * 150;
+  S.hp -= d; P.inv = .65; P.hurt = .18; shake = Math.max(shake, P.blk ? .06 : .18); if (!P.blk) { hitStop(.06); P.chg = 0; }
+  const a = Math.atan2(P.y - fy, P.x - fx); if (!P.blk) { P.kx = Math.cos(a) * 150; P.ky = Math.sin(a) * 150; }
   num(P.x, P.y - 22, String(d), '#ff5a4a'); sfx('hurt');
   if (S.hp <= 0) die();
 }
@@ -267,26 +269,36 @@ function die() {
   }), 1100);
 }
 // ======= jugador =======
-function attack() {
+function attack(chg) {
   const w = W(), n = node(w), wt = WTYPES[n.type], col = wColor(w);
   let tgt = null, best = wt.proj ? 150 : wt.reach + 30;
   const all = boss ? enemies.concat([boss]) : enemies;
   for (const e of all) { const d = dist(P.x, P.y - 6, e.x, e.y - e.r * .8 - (e.z || 0)); if (d < best) { best = d; tgt = e; } }
   if (tgt) P.ang = Math.atan2(tgt.y - tgt.r * .8 - (tgt.z || 0) - (P.y - 6), tgt.x - P.x);
   setDir();
-  P.cd = wt.cd * (domEl(w) === 'v' ? .88 : 1);
-  CO.swId++; P.swing = { t: 0, dur: wt.proj ? .2 : Math.min(.26, wt.cd * .75), ang: P.ang, type: n.type, col };
-  sfx(n.type === 'baculo' ? 'magic' : wt.mul >= 1.5 ? 'heavy' : 'swing');
+  // combo de 3 golpes, golpe cargado y contraataque tras una parada
+  let m = 1, fc = false, kbm = 1, big = 0;
+  if (chg) { m = wt.proj ? 2.5 : 2.2; kbm = 2; big = 2; P.combo = 0; word(P.x, P.y - 30, 'CARGA', '#ffffff', 1.1); }
+  else { P.combo = T - (P.lastA || -9) < wt.cd + .5 ? (P.combo || 0) % 3 + 1 : 1; if (P.combo === 3) { m = 1.45; kbm = 1.8; big = 1; } }
+  P.lastA = T;
+  if (P.ctr > 0) { m *= 2.5; fc = true; P.ctr = 0; big = 2; word(P.x, P.y - 30, 'CONTRA', '#ffe14a', 1.4); }
+  P.cd = wt.cd * (domEl(w) === 'v' ? .88 : 1) * (chg ? 1.25 : 1);
+  const spin = chg && !wt.proj;
+  CO.swId++; P.swing = { t: 0, dur: spin ? .34 : wt.proj ? .2 : Math.min(.26, wt.cd * .75), ang: P.ang, type: n.type, col, spin, big };
+  sfx(n.type === 'baculo' ? 'magic' : wt.mul >= 1.5 || big ? 'heavy' : 'swing');
   const ca = Math.cos(P.ang), sa = Math.sin(P.ang);
-  if (wt.proj) { const sp = wt.ps || 210; projs.push({ x: P.x + ca * 8, y: P.y - 7 + sa * 8, vx: ca * sp, vy: sa * sp, r: wt.arrow ? 2 : 3 + (n.tier >= 3 ? 1 : 0), life: wt.pl || .75, owner: 'p', col, w, arrow: !!wt.arrow, pierce: !!wt.pierce || (n.type === 'arco' && n.tier >= 3) }); wearW(w); return; }
-  const bx = P.x + ca * 14, by = P.y - 4 + sa * 14;
-  for (let yy = (by / 16 | 0) - 1; yy <= (by / 16 | 0) + 1; yy++) for (let xx = (bx / 16 | 0) - 1; xx <= (bx / 16 | 0) + 1; xx++) if (inb(xx, yy) && O[idx(xx, yy)] === 21 && dist(bx, by, xx * 16 + 8, yy * 16 + 10) < 18) breakBarrel(xx, yy); else if (inb(xx, yy) && O[idx(xx, yy)] === 26 && dist(bx, by, xx * 16 + 8, yy * 16 + 8) < 20) breakCrack(xx, yy);
+  if (wt.proj) { const sp = (wt.ps || 210) * (chg ? 1.2 : 1); projs.push({ x: P.x + ca * 8, y: P.y - 7 + sa * 8, vx: ca * sp, vy: sa * sp, r: (wt.arrow ? 2 : 3 + (n.tier >= 3 ? 1 : 0)) + (chg ? 2 : 0), life: (wt.pl || .75) * (chg ? 1.3 : 1), owner: 'p', col: chg ? '#ffffff' : col, w, arrow: !!wt.arrow && !chg, pierce: !!wt.pierce || (n.type === 'arco' && n.tier >= 3) || chg, m, fc, kbm }); if (chg) ringFx(P.x + ca * 8, P.y - 7 + sa * 8, col, 12, .2); wearW(w); return; }
+  const reach = wt.reach * (spin ? 1.45 : 1);
+  const bx = spin ? P.x : P.x + ca * 14, by = spin ? P.y - 4 : P.y - 4 + sa * 14, br = spin ? 30 : 18;
+  for (let yy = (by / 16 | 0) - 2; yy <= (by / 16 | 0) + 2; yy++) for (let xx = (bx / 16 | 0) - 2; xx <= (bx / 16 | 0) + 2; xx++) if (inb(xx, yy) && O[idx(xx, yy)] === 21 && dist(bx, by, xx * 16 + 8, yy * 16 + 10) < br) breakBarrel(xx, yy); else if (inb(xx, yy) && O[idx(xx, yy)] === 26 && dist(bx, by, xx * 16 + 8, yy * 16 + 8) < br + 2) breakCrack(xx, yy);
+  if (spin) { ringFx(P.x, P.y - 6, col, reach + 4, .3); shake = Math.max(shake, .15); }
   for (const e of all) {
     const ex = e.x - P.x, ey = e.y - e.r * .8 - (e.z || 0) - (P.y - 6), d = Math.hypot(ex, ey);
     let hit = false;
-    if (wt.line) { const pr = ex * ca + ey * sa, pp = Math.abs(-ex * sa + ey * ca); hit = pr > -4 && pr < wt.reach + e.r && pp < e.r + 5; }
+    if (spin) hit = d < reach + e.r;
+    else if (wt.line) { const pr = ex * ca + ey * sa, pp = Math.abs(-ex * sa + ey * ca); hit = pr > -4 && pr < wt.reach + e.r && pp < e.r + 5; }
     else hit = d < wt.reach + e.r && (Math.abs(angDiff(Math.atan2(ey, ex), P.ang)) < wt.arc / 2 || d < e.r + 7);
-    if (hit) hitEnemy(e, w, P.ang);
+    if (hit) hitEnemy(e, w, spin ? Math.atan2(ey, ex) : P.ang, m, false, fc, kbm, big);
   }
 }
 function breakBarrel(x, y) {
@@ -301,16 +313,17 @@ function wearW(w) {
   if (w.dur === Math.floor(wMaxDur(w) * .2)) toast(node(w).name + ' está por romperse. Repárala con Polvo de reparación o con Dalia');
   if (w.dur === 0) { toast('¡' + node(w).name + ' se rompió! Hace muy poco daño hasta que la repares'); sfx('hurt'); }
 }
-function hitEnemy(e, w, ang, mult = 1, noFx = false) {
+function hitEnemy(e, w, ang, mult = 1, noFx = false, fc = false, kbm = 1, big = 0) {
   if (e.hp <= 0 || e.invul > 0) return;
   const wt = WTYPES[node(w).type]; let d = (fuerza() + w.s.atq) * wt.mul;
   for (const k of ELS) { const a = e.aff[k] ?? .5; d += w.s[k] * a * .6 * wt.mul; }
-  d *= (.9 + rnd() * .2) * mult * (w.dur <= 0 ? .3 : 1) * (1 + gearStat('atk') / 100); const crit = rnd() < (wt.crit || .08) + gearStat('crit') / 100; if (crit) d *= 1.6; d = Math.max(1, Math.round(d));
+  d *= (.9 + rnd() * .2) * mult * (w.dur <= 0 ? .3 : 1) * (1 + gearStat('atk') / 100); const crit = fc || rnd() < (wt.crit || .08) + gearStat('crit') / 100; if (crit) d *= 1.6; d = Math.max(1, Math.round(d));
   const dom = domEl(w), weak = dom && (e.aff[dom] ?? .5) >= 2;
   e.hp -= d; e.hurt = .14; if (wt.stun) e.slow = Math.max(e.slow, 1); if (wt.leech && !noFx) S.hp = Math.min(maxHp(), S.hp + Math.max(1, Math.round(d * wt.leech)));
-  const kb = wt.kb * (dom === 'v' ? 2 : 1) / (e.boss ? 7 : 1); e.kx += Math.cos(ang) * kb; e.ky += Math.sin(ang) * kb;
+  const kb = wt.kb * kbm * (dom === 'v' ? 2 : 1) / (e.boss ? 7 : 1); e.kx += Math.cos(ang) * kb; e.ky += Math.sin(ang) * kb;
   num(e.x, e.y - e.r * 2 - 6 - (e.z || 0), String(d) + (crit ? '!' : ''), crit ? '#ffe14a' : weak ? (ELC[dom]) : '#ffffff');
-  burst(e.x, e.y - e.r - (e.z || 0), dom ? ELC[dom] : '#ffffff', 6, 50); sfx('hit'); if (crit) shake = Math.max(shake, .1);
+  if (crit) nums[nums.length - 1].big = 1.5; burst(e.x, e.y - e.r - (e.z || 0), dom ? ELC[dom] : '#ffffff', 6, 50); sfx(crit || big ? 'crit' : 'hit'); if (crit) shake = Math.max(shake, .1);
+  if (!noFx) { impact(e, ang, dom ? ELC[dom] : '#ffffff', crit, big); elemHint(e, dom); }
   if (!noFx && dom) {
     if (dom === 'f') { e.burn = 2; e.burnD = d * .12; e.burnT = .5; }
     else if (dom === 'h') { e.slow = 2; burst(e.x, e.y - e.r, '#d9f6ff', 4, 30); }
@@ -374,9 +387,9 @@ function updPlayer(dt) {
   let vx = 0, vy = 0;
   if (P.roll > 0) { P.roll -= dt; vx = P.rvx; vy = P.rvy; if (rnd() < .5) parts.push({ x: P.x, y: P.y, vx: 0, vy: -8, life: .3, max: .3, col: '#e6dcc0', sz: 1, g: 0 }); }
   else {
-    const slow = P.swing ? (WTYPES[P.swing.type].slow || .7) : 1;
+    const slow = (P.swing ? (WTYPES[P.swing.type].slow || .7) : 1) * (P.blk ? .45 : P.chg > .28 ? .6 : 1);
     const gs = 1 + gearStat('spd') / 100; vx = mx * 74 * slow * gs; vy = my * 74 * slow * gs;
-    if (len > .15 && !P.swing) { P.ang = Math.atan2(my, mx); setDir(); }
+    if (len > .15 && !P.swing && !P.blk) { P.ang = Math.atan2(my, mx); setDir(); }
   }
   P.moving = len > .15 && P.roll <= 0;
   P.kx *= Math.pow(.001, dt); P.ky *= Math.pow(.001, dt);
@@ -384,14 +397,14 @@ function updPlayer(dt) {
   if (P.moving) { P.ft += dt * 9; P.fr = (P.ft | 0) % 4; } else { P.fr = 0; P.ft = 0; }
   P.cd -= dt; P.potCd = (P.potCd || 0) - dt; P.rollCd -= dt; P.inv -= dt; P.hurt -= dt;
   if (P.swing) { P.swing.t += dt; if (P.swing.t >= P.swing.dur) P.swing = null; }
-  if (input.roll && P.rollCd <= 0) { P.roll = .24; P.inv = Math.max(P.inv, .3); const a = len > .15 ? Math.atan2(my, mx) : P.ang; P.rvx = Math.cos(a) * 190; P.rvy = Math.sin(a) * 190; P.rollCd = .7; sfx('roll'); }
+  if (input.roll && P.rollCd <= 0 && !P.blk) { P.roll = .24; P.inv = Math.max(P.inv, .3); const a = len > .15 ? Math.atan2(my, mx) : P.ang; P.rvx = Math.cos(a) * 190; P.rvy = Math.sin(a) * 190; P.rollCd = .7; sfx('roll'); }
   input.roll = false;
   P.rg = (P.rg || 0) + dt; if (P.rg >= 5) { P.rg = 0; const rg = gearStat('regen'); if (rg > 0 && S.hp < maxHp()) S.hp = Math.min(maxHp(), S.hp + rg); }
-  updTraps(dt);
+  updTraps(dt); blockTick(dt); footDust(dt);
   if (!boxFree(P.x, P.y, 4)) { P.stuck = (P.stuck || 0) + dt; if (P.stuck > .4) { P.stuck = 0; unstick(); } } else P.stuck = 0;
   P.near = findNear();
   if (input.atk && P.near) { input.atk = false; input.atkHeld = false; interact(P.near); }
-  else if ((input.atk || input.atkHeld) && P.cd <= 0 && P.roll <= 0) attack();
+  else combatInput(dt);
   input.atk = false;
   if (input.pot) { input.pot = false; usePotion(); }
 }
@@ -402,8 +415,8 @@ function updProjs(dt) {
     if (solidT(Math.floor(p.x / 16), Math.floor((p.y + 6) / 16)) && G[idx(Math.floor(p.x / 16), Math.floor((p.y + 6) / 16))] !== 4 && G[idx(Math.floor(p.x / 16), Math.floor((p.y + 6) / 16))] !== 12) { p.life = 0; burst(p.x, p.y, p.col, 4, 30); continue; }
     if (p.owner === 'x') continue;
     if (p.owner === 'e' && !DUN && safeAt(p.x, p.y)) { p.life = 0; burst(p.x, p.y, '#fff1b8', 5, 30); continue; }
-    if (p.owner === 'e') { if (CO.on && CO.role === 'guest') continue; if (!P.dead && P.inv <= 0 && dist(p.x, p.y, P.x, P.y - 6) < p.r + 5) { hurtPlayer(p.dmg, p.x - p.vx, p.y - p.vy); p.life = 0; } else { const q = coopR(); if (q && dist(p.x, p.y, q.x, q.y - 6) < p.r + 5 && coopHurtR(p.dmg, p.x - p.vx, p.y - p.vy)) p.life = 0; } }
-    else { const all = boss ? enemies.concat([boss]) : enemies; for (const e of all) if (e.hp > 0 && dist(p.x, p.y, e.x, e.y - e.r * .8 - (e.z || 0)) < p.r + e.r) { if (p.mi) { if (p.hit && p.hit.includes(e)) continue; minionHit(e, p.dmg, p.el, Math.atan2(p.vy, p.vx), p.kb); if (p.pierce) { (p.hit = p.hit || []).push(e); continue; } p.life = 0; break; } if (p.pierce) { if (p.hit && p.hit.includes(e)) continue; (p.hit = p.hit || []).push(e); hitEnemy(e, p.w, Math.atan2(p.vy, p.vx)); continue; } hitEnemy(e, p.w, Math.atan2(p.vy, p.vx)); p.life = 0; break; } if (rnd() < .6) parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: .25, max: .25, col: p.col, sz: 1, g: 0 }); }
+    if (p.owner === 'e') { if (CO.on && CO.role === 'guest') continue; if (!P.dead && P.inv <= 0 && dist(p.x, p.y, P.x, P.y - 6) < p.r + 5) { if (blockProj(p)) continue; hurtPlayer(p.dmg, p.x - p.vx, p.y - p.vy); p.life = 0; } else { const q = coopR(); if (q && dist(p.x, p.y, q.x, q.y - 6) < p.r + 5 && coopHurtR(p.dmg, p.x - p.vx, p.y - p.vy)) p.life = 0; } }
+    else { const all = boss ? enemies.concat([boss]) : enemies; for (const e of all) if (e.hp > 0 && dist(p.x, p.y, e.x, e.y - e.r * .8 - (e.z || 0)) < p.r + e.r) { if (p.mi) { if (p.hit && p.hit.includes(e)) continue; minionHit(e, p.dmg, p.el, Math.atan2(p.vy, p.vx), p.kb); if (p.pierce) { (p.hit = p.hit || []).push(e); continue; } p.life = 0; break; } if (p.pierce) { if (p.hit && p.hit.includes(e)) continue; (p.hit = p.hit || []).push(e); hitEnemy(e, p.w, Math.atan2(p.vy, p.vx), p.m || 1, false, p.fc, p.kbm || 1, p.m > 1.4 ? 1 : 0); continue; } hitEnemy(e, p.w, Math.atan2(p.vy, p.vx), p.m || 1, false, p.fc, p.kbm || 1, p.m > 1.4 ? 1 : 0); p.life = 0; break; } if (rnd() < .6) parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: .25, max: .25, col: p.col, sz: 1, g: 0 }); }
   }
   projs = projs.filter(p => p.life > 0);
 }
@@ -421,7 +434,7 @@ function updDrops(dt) {
 function updParts(dt) {
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.life -= dt; }
   parts = parts.filter(p => p.life > 0); const pc = PERF.eco ? 180 : 450; if (parts.length > pc) parts.splice(0, parts.length - pc);
-  for (const n of nums) { n.y -= 22 * dt; n.life -= dt; } nums = nums.filter(n => n.life > 0);
+  updFx(dt); for (const n of nums) { n.y -= 22 * dt; n.life -= dt; } nums = nums.filter(n => n.life > 0);
 }
 // ======= aparición de enemigos =======
 function nearTown(tx, ty, r) { return TOWNS.some(t => Math.hypot(t.x - tx, t.y - ty) < r); }
@@ -435,7 +448,7 @@ function spawnMgr(dt) {
     if (!inb(tx, ty) || (Q && Math.min(dist(x, y, P.x, P.y), dist(x, y, Q.x, Q.y)) < 12 * 16)) continue; const i = idx(tx, ty);
     if (!REACH[i] || Z[i] === 0 || Z[i] === 7 || solidT(tx, ty) || nearTown(tx, ty, 16)) continue;
     const zd = ZONES[ZK[Z[i]]], n = rnd() < .4 ? (rnd() < .4 ? 3 : 2) : 1;
-    for (let j = 0; j < n; j++) { const k = pick(zd.en), lv = ri(zd.lv[0], zd.lv[1]); enemies.push(mkEnemy(k, lv, tx * 16 + 8 + j * 10, ty * 16 + 12)); }
+    for (let j = 0; j < n; j++) { const k = pick(zd.en), lv = ri(zd.lv[0], zd.lv[1]), e = mkEnemy(k, lv, tx * 16 + 8 + j * 10, ty * 16 + 12); enemies.push(e); if (n === 1 && S.lvl >= 3) maybeChampion(e); }
     return;
   }
 }
