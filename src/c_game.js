@@ -233,10 +233,11 @@ function bossDefeated(e) {
   [b.drops[0], b.drops[2], 'prisma', PLANOS[BOSSES.indexOf(b) % 4] || 'plano_torre'].forEach((id, i) => drops.push({ x: e.x + Math.cos(i * 1.3) * 14, y: e.y + Math.sin(i * 1.3) * 10, kind: 'item', id, t: 0, z: 0, vz: 90 }));
   enemies.forEach(m => { m.dead = true; burst(m.x, m.y - 4, '#fff', 6); }); enemies = []; projs = projs.filter(p => p.owner === 'p');
   shake = .6;
-  if (b.id === FINALB.id) { setMusic('pueblo'); setTimeout(() => { S.final = true; saveGame(); dialog(STORY.final, () => showEnding()); }, 1200); return; }
+  if (b.secret) { applyGates(); secretWin(b); return; }
+  if (b.id === FINALB.id) { setMusic('pueblo'); setTimeout(() => { S.final = true; saveGame(); scene(STORY.final.map(x => Array.isArray(x) ? { n: x[0], t: x[1] } : x), [ALTAR[0] * 16 + 8, ALTAR[1] * 16], () => showEnding()); }, 1200); return; }
   applyGates();
   if (DUN && DUN.bossRoom) { const tx = DUN.bossRoom[0] / 16 | 0, ty = (DUN.bossRoom[1] / 16 | 0) - 1; O[idx(tx, ty)] = 20; dropDunChunks(); }
-  setMusic('mazmorra'); const f = fragCount(), k = BOSSES.indexOf(b), next = TOWNS[k + 1];
+  setMusic(musDun()); const f = fragCount(), k = BOSSES.indexOf(b), next = TOWNS[k + 1];
   setTimeout(() => {
     const pages = [{ n: b.n, t: STORY.freed[k] }, { n: 'Fragmento del Alba', t: 'Recuperaste un Fragmento del Alba (' + f + ' de 5). Una escalera de luz aparece en el centro de la sala.' }];
     pages.push({ n: 'Sello', t: next ? 'A lo lejos se oye un crujido: el sello del camino hacia ' + next.n + ' se rompió.' : 'El último sello se rompió. El camino al Santuario del Alba está abierto.' });
@@ -465,9 +466,9 @@ function bossMgr() {
     const Q = coopR(), need = b && (!S.bosses[b.id] || (DUN && Q && !CO.pb[b.id]));
     if (need && (dist(P.x, P.y, hx, hy) < 8 * 16 || (Q && dist(Q.x, Q.y, hx, hy) < 8 * 16))) {
       boss = mkBoss(b, hx, hy); enemies = enemies.filter(e => dist(e.x, e.y, hx, hy) > 8 * 16);
-      $('bossbar').classList.remove('hidden'); $('bossN').textContent = b.n + ' · Nv ' + b.lv; banner(b.n, b === FINALB ? 'El eco sin alba' : 'Guardián corrompido'); setMusic('jefe'); sfx('boom'); shake = .4;
+      $('bossbar').classList.remove('hidden'); $('bossN').textContent = b.n + ' · Nv ' + b.lv; banner(b.n, b === FINALB ? 'El eco sin alba' : 'Guardián corrompido'); setMusic(musBoss(b)); sfx('boom'); shake = .4; bossIntro(b, hx, hy);
     }
-  } else if (dist(P.x, P.y, boss.home[0], boss.home[1]) > 16 * 16 && !(coopR() && dist(CO.R.x, CO.R.y, boss.home[0], boss.home[1]) < 16 * 16)) { boss = null; $('bossbar').classList.add('hidden'); setMusic(DUN ? 'mazmorra' : ZONES[ZK[curZone]].mus); toast('El guardián vuelve a su guarida'); }
+  } else if (dist(P.x, P.y, boss.home[0], boss.home[1]) > 16 * 16 && !(coopR() && dist(CO.R.x, CO.R.y, boss.home[0], boss.home[1]) < 16 * 16)) { boss = null; $('bossbar').classList.add('hidden'); setMusic(DUN ? musDun() : ZONES[ZK[Math.max(0, curZone)]].mus); toast('El guardián vuelve a su guarida'); }
 }
 // ======= NPC =======
 const NPAL = [
@@ -524,7 +525,7 @@ function talk(n) {
 }
 function altarTalk() {
   const f = fragCount(), r = relicCount();
-  if (S.bosses[FINALB.id]) { dialog([{ n: 'Llama del Alba', t: 'La Llama arde alta sobre el altar. El valle duerme tranquilo.' }]); return; }
+  if (S.bosses[FINALB.id]) { dialog([{ n: 'Llama del Alba', t: 'La Llama arde alta sobre el altar. El valle duerme tranquilo.' + (S.bosses.sb4 ? '' : ' Pero en el fondo del brasero algo oscuro se mueve.'), o: S.bosses.sb4 ? undefined : [['Tocar el brasero', () => spawnSecret('sb4', ALTAR[0] * 16 + 8, (ALTAR[1] + 2) * 16)], ['Dejarlo', null]] }]); return; }
   if (S.altarLit) { dialog([{ n: 'Altar', t: 'Umbra sigue aquí. Acércate al altar y enfréntalo.' }]); return; }
   if (f < 5 || r < 5) { const miss = RELICS.map((x, i) => S.relics[i + 1] ? null : x.n + ' (' + DNAMES[i + 1] + ', piso ' + x.fl + ')').filter(Boolean); dialog([{ n: 'Altar del Alba', t: 'El brasero está frío. Tiene cinco huecos para fragmentos y cinco para reliquias.' }, { n: 'Nilo', t: 'Tengo ' + f + ' de 5 fragmentos y ' + r + ' de 5 reliquias.' + (miss.length ? ' Me falta: ' + miss.join('; ') + '.' : '') }]); return; }
   dialog(STORY.altar.map(t => ({ n: t[0], t: t[1] })), () => { S.altarLit = true; saveGame(); shake = .6; sfx('boom'); });
@@ -561,7 +562,7 @@ function buildFloor() {
   if (f.relic && S.relics[z]) O[idx(d.relic.cx, d.relic.cy)] = 0;
   if (f.last) { DUN.bossRoom = [d.end.cx * 16 + 8, d.end.cy * 16 + 12]; if (S.bosses[b.id] || (CO.on && CO.pb[b.id])) O[idx(d.end.cx, d.end.cy - 1)] = 20; }
   DUN.spec = specFor(f); S.dun[z] = Math.max(S.dun[z] || 0, DUN.fl); dropDunChunks();
-  curZone = 6; snapCam(); setMusic('mazmorra'); sfx('boom');
+  curZone = 6; snapCam(); setMusic(musDun()); sfx('boom');
   banner(DNAMES[z], 'Piso ' + DUN.fl + ' de ' + f.nF + (f.last ? ' · guarida de ' + b.n : f.elite ? ' · un guardián tiene la llave' : f.relic && !S.relics[z] ? ' · se siente una reliquia cerca' : ' · busca la llave') + specTxt());
   return { d, f };
 }

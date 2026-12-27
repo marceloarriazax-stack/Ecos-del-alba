@@ -117,6 +117,7 @@ h3{margin:12px 0 6px;font-size:17px;color:#fff6d8}
 /* dialog */
 #dlg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(680px,94vw);padding:12px 14px;z-index:30;cursor:pointer}
 #dlgPor{float:left;width:66px;height:66px;margin:0 12px 4px 0;image-rendering:pixelated;border:2px solid #f0dfae88;border-radius:8px;background:#20303a}
+body.scene #hud,body.scene #touch{opacity:0;pointer-events:none;transition:opacity .4s}
 #dlgName{color:var(--acc);font-weight:700;font-size:16px;margin-bottom:2px}
 #dlgText{font-size:17px;min-height:3em}
 #dlgOpts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}

@@ -26,7 +26,7 @@ function buildTrack(d) {
 function auInit() {
   if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume().catch(() => { }); return; }
   try {
-    const C = window.AudioContext || window.webkitAudioContext; if (!C) return; AU.ctx = new C();
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return; addTracks(); AU.ctx = new C();
     const m = AU.ctx.createGain(); m.gain.value = .55; m.connect(AU.ctx.destination);
     AU.mg = AU.ctx.createGain(); AU.mg.gain.value = AU.music ? .13 : 0; AU.mg.connect(m);
     AU.sg = AU.ctx.createGain(); AU.sg.gain.value = AU.sfx ? .32 : 0; AU.sg.connect(m);
@@ -353,8 +353,8 @@ function frame(ts) {
     expT -= dt; if (expT <= 0) { expT = .5; explore(); }
     saveT += dt; if (saveT > 60) { saveT = 0; saveGame(); }
   }
-  updParts(dt); shake = Math.max(0, shake - rdt);
-  if (started) { const tx = P.x - view.w / 2, ty = P.y - 8 - view.h / 2, k = 1 - Math.exp(-dt * 9); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; clampCam(); }
+  updParts(dt); sceneTick(rdt); shake = Math.max(0, shake - rdt);
+  if (started) { const tx = (CAMT ? CAMT[0] : P.x) - view.w / 2, ty = (CAMT ? CAMT[1] : P.y - 8) - view.h / 2, k = 1 - Math.exp(-rdt * (CAMT ? 2.5 : 9)); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; clampCam(); }
   else { cam.x = CX * 16 - view.w / 2 + Math.sin(T * .07) * 160; cam.y = CY * 16 - view.h / 2 + Math.cos(T * .05) * 70; clampCam(); }
   render(); if (started) hud(dt);
 }
@@ -378,7 +378,7 @@ function beginPlay(save) {
   snapCam(); updPause(); zoneCheck();
   if (!S.intro) {
     S.intro = true;
-    dialog([
+    scene([
       ...STORY.intro.map(t => ({ n: 'Anciana Merel', t })),
       { n: 'Anciana Merel', t: 'Los caminos forman una ruta de cinco pueblos. Cada uno tiene su mazmorra, y el sello hacia el siguiente pueblo solo se rompe al liberar a su guardián.' },
       { n: 'Anciana Merel', t: 'En cada mazmorra hay también una reliquia de los antiguos forjadores. Las cinco son necesarias para reencender la Llama en el Santuario del Alba.' },
@@ -388,7 +388,7 @@ function beginPlay(save) {
       { n: 'Anciana Merel', t: 'Tu Espada de Rama crecerá contigo. Habla con Dalia, la herrera, para aprender a hacerla evolucionar.' },
       { n: 'Anciana Merel', t: 'Y no irás solo: te entrego a Guijarro, un pequeño gólem de piedra. Pelea a tu lado, crece contigo y puede evolucionar. Míralo en Menú, Espíritus.' },
       { n: 'Anciana Merel', t: 'Ten cuidado: los monstruos de ahora no perdonan. Esquiva rodando, cuida tus pociones y repara tu arma antes de que se rompa.' },
-    ]);
+    ], null);
     giveMin('golem', true); saveGame();
   } else if (!S.minions.some(m => MF[m.f].type === 'golem')) setTimeout(() => toast('La Anciana Merel de Alba tiene un regalo para ti', 'evo'), 1200);
 }

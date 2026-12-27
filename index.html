@@ -117,6 +117,7 @@ h3{margin:12px 0 6px;font-size:17px;color:#fff6d8}
 /* dialog */
 #dlg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(680px,94vw);padding:12px 14px;z-index:30;cursor:pointer}
 #dlgPor{float:left;width:66px;height:66px;margin:0 12px 4px 0;image-rendering:pixelated;border:2px solid #f0dfae88;border-radius:8px;background:#20303a}
+body.scene #hud,body.scene #touch{opacity:0;pointer-events:none;transition:opacity .4s}
 #dlgName{color:var(--acc);font-weight:700;font-size:16px;margin-bottom:2px}
 #dlgText{font-size:17px;min-height:3em}
 #dlgOpts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
@@ -1070,10 +1071,11 @@ function bossDefeated(e) {
   [b.drops[0], b.drops[2], 'prisma', PLANOS[BOSSES.indexOf(b) % 4] || 'plano_torre'].forEach((id, i) => drops.push({ x: e.x + Math.cos(i * 1.3) * 14, y: e.y + Math.sin(i * 1.3) * 10, kind: 'item', id, t: 0, z: 0, vz: 90 }));
   enemies.forEach(m => { m.dead = true; burst(m.x, m.y - 4, '#fff', 6); }); enemies = []; projs = projs.filter(p => p.owner === 'p');
   shake = .6;
-  if (b.id === FINALB.id) { setMusic('pueblo'); setTimeout(() => { S.final = true; saveGame(); dialog(STORY.final, () => showEnding()); }, 1200); return; }
+  if (b.secret) { applyGates(); secretWin(b); return; }
+  if (b.id === FINALB.id) { setMusic('pueblo'); setTimeout(() => { S.final = true; saveGame(); scene(STORY.final.map(x => Array.isArray(x) ? { n: x[0], t: x[1] } : x), [ALTAR[0] * 16 + 8, ALTAR[1] * 16], () => showEnding()); }, 1200); return; }
   applyGates();
   if (DUN && DUN.bossRoom) { const tx = DUN.bossRoom[0] / 16 | 0, ty = (DUN.bossRoom[1] / 16 | 0) - 1; O[idx(tx, ty)] = 20; dropDunChunks(); }
-  setMusic('mazmorra'); const f = fragCount(), k = BOSSES.indexOf(b), next = TOWNS[k + 1];
+  setMusic(musDun()); const f = fragCount(), k = BOSSES.indexOf(b), next = TOWNS[k + 1];
   setTimeout(() => {
     const pages = [{ n: b.n, t: STORY.freed[k] }, { n: 'Fragmento del Alba', t: 'Recuperaste un Fragmento del Alba (' + f + ' de 5). Una escalera de luz aparece en el centro de la sala.' }];
     pages.push({ n: 'Sello', t: next ? 'A lo lejos se oye un crujido: el sello del camino hacia ' + next.n + ' se rompió.' : 'El último sello se rompió. El camino al Santuario del Alba está abierto.' });
@@ -1302,9 +1304,9 @@ function bossMgr() {
     const Q = coopR(), need = b && (!S.bosses[b.id] || (DUN && Q && !CO.pb[b.id]));
     if (need && (dist(P.x, P.y, hx, hy) < 8 * 16 || (Q && dist(Q.x, Q.y, hx, hy) < 8 * 16))) {
       boss = mkBoss(b, hx, hy); enemies = enemies.filter(e => dist(e.x, e.y, hx, hy) > 8 * 16);
-      $('bossbar').classList.remove('hidden'); $('bossN').textContent = b.n + ' · Nv ' + b.lv; banner(b.n, b === FINALB ? 'El eco sin alba' : 'Guardián corrompido'); setMusic('jefe'); sfx('boom'); shake = .4;
+      $('bossbar').classList.remove('hidden'); $('bossN').textContent = b.n + ' · Nv ' + b.lv; banner(b.n, b === FINALB ? 'El eco sin alba' : 'Guardián corrompido'); setMusic(musBoss(b)); sfx('boom'); shake = .4; bossIntro(b, hx, hy);
     }
-  } else if (dist(P.x, P.y, boss.home[0], boss.home[1]) > 16 * 16 && !(coopR() && dist(CO.R.x, CO.R.y, boss.home[0], boss.home[1]) < 16 * 16)) { boss = null; $('bossbar').classList.add('hidden'); setMusic(DUN ? 'mazmorra' : ZONES[ZK[curZone]].mus); toast('El guardián vuelve a su guarida'); }
+  } else if (dist(P.x, P.y, boss.home[0], boss.home[1]) > 16 * 16 && !(coopR() && dist(CO.R.x, CO.R.y, boss.home[0], boss.home[1]) < 16 * 16)) { boss = null; $('bossbar').classList.add('hidden'); setMusic(DUN ? musDun() : ZONES[ZK[Math.max(0, curZone)]].mus); toast('El guardián vuelve a su guarida'); }
 }
 // ======= NPC =======
 const NPAL = [
@@ -1361,7 +1363,7 @@ function talk(n) {
 }
 function altarTalk() {
   const f = fragCount(), r = relicCount();
-  if (S.bosses[FINALB.id]) { dialog([{ n: 'Llama del Alba', t: 'La Llama arde alta sobre el altar. El valle duerme tranquilo.' }]); return; }
+  if (S.bosses[FINALB.id]) { dialog([{ n: 'Llama del Alba', t: 'La Llama arde alta sobre el altar. El valle duerme tranquilo.' + (S.bosses.sb4 ? '' : ' Pero en el fondo del brasero algo oscuro se mueve.'), o: S.bosses.sb4 ? undefined : [['Tocar el brasero', () => spawnSecret('sb4', ALTAR[0] * 16 + 8, (ALTAR[1] + 2) * 16)], ['Dejarlo', null]] }]); return; }
   if (S.altarLit) { dialog([{ n: 'Altar', t: 'Umbra sigue aquí. Acércate al altar y enfréntalo.' }]); return; }
   if (f < 5 || r < 5) { const miss = RELICS.map((x, i) => S.relics[i + 1] ? null : x.n + ' (' + DNAMES[i + 1] + ', piso ' + x.fl + ')').filter(Boolean); dialog([{ n: 'Altar del Alba', t: 'El brasero está frío. Tiene cinco huecos para fragmentos y cinco para reliquias.' }, { n: 'Nilo', t: 'Tengo ' + f + ' de 5 fragmentos y ' + r + ' de 5 reliquias.' + (miss.length ? ' Me falta: ' + miss.join('; ') + '.' : '') }]); return; }
   dialog(STORY.altar.map(t => ({ n: t[0], t: t[1] })), () => { S.altarLit = true; saveGame(); shake = .6; sfx('boom'); });
@@ -1398,7 +1400,7 @@ function buildFloor() {
   if (f.relic && S.relics[z]) O[idx(d.relic.cx, d.relic.cy)] = 0;
   if (f.last) { DUN.bossRoom = [d.end.cx * 16 + 8, d.end.cy * 16 + 12]; if (S.bosses[b.id] || (CO.on && CO.pb[b.id])) O[idx(d.end.cx, d.end.cy - 1)] = 20; }
   DUN.spec = specFor(f); S.dun[z] = Math.max(S.dun[z] || 0, DUN.fl); dropDunChunks();
-  curZone = 6; snapCam(); setMusic('mazmorra'); sfx('boom');
+  curZone = 6; snapCam(); setMusic(musDun()); sfx('boom');
   banner(DNAMES[z], 'Piso ' + DUN.fl + ' de ' + f.nF + (f.last ? ' · guarida de ' + b.n : f.elite ? ' · un guardián tiene la llave' : f.relic && !S.relics[z] ? ' · se siente una reliquia cerca' : ' · busca la llave') + specTxt());
   return { d, f };
 }
@@ -1503,13 +1505,13 @@ function render() {
   if (P.near && !paused) { const n = P.near; let x, y; if (n.k === 'npc') { x = n.ref.x; y = n.ref.y - 24; } else if (n.k === 'chest') { x = n.ref.x * 16 + 8; y = n.ref.y * 16 - 4; } else if (n.k === 'dun') { x = n.ref.x * 16 + 8; y = n.ref.y * 16 - 22; } else if (n.k === 'down' || n.k === 'up') { x = P.x; y = P.y - 28; } else if (n.px) { x = n.px; y = n.py; } else { x = CX * 16 + 8; y = CY * 16 - 8; } const b = Math.round(Math.sin(T * 6)); R(x - 3, y - 7 + b, 7, 9, '#1a1410'); R(x - 2, y - 6 + b, 5, 7, '#ffcf4a'); R(x, y - 5 + b, 1, 3, '#1a1410'); R(x, y - 1 + b, 1, 1, '#1a1410'); }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawAmbient();
-  drawLight(cx, cy); drawWeather(); drawGrade(); drawFlash();
+  drawLight(cx, cy); drawWeather(); drawGrade(); drawFlash(); drawScene();
 }
 function drawEnt(e) {
   if (e === P || (CO.R && e === CO.R)) { drawPlayer(e); return; }
   if (e.isMin) { drawMinionEnt(e); return; }
   if (e.npc) { pell(e.x, e.y, 4, 1, 'rgba(0,0,0,.28)'); if (PERF.eco) hum(e.x, e.y, e.dir, e.fr, e.pal, false, { noShadow: 1 }); else outlined(e.x, e.y, 40, () => hum(e.x, e.y, e.dir, e.fr, e.pal, false)); questMark(e); return; }
-  if (e.boss) { if (e.phase >= 2) { ctx.globalAlpha = .18 + Math.sin(T * 6) * .07 + (e.st === 'phase' ? .25 : 0); pell(e.x, e.y - e.r - (e.z || 0), e.r + 6 + e.phase * 3, e.r + 4 + e.phase * 2, e.phase >= 3 ? '#ff3a2a' : e.b.col); ctx.globalAlpha = 1; } pell(e.x, e.y, e.r, 3, 'rgba(0,0,0,.32)'); outlined(e.x, e.y, 128, () => drawBoss(e), e.st === 'charge' && e.wt > 0 && (T * 12 | 0) % 2 ? .7 : 1); return; }
+  if (e.boss) { if (e.phase >= 2) { ctx.globalAlpha = .18 + Math.sin(T * 6) * .07 + (e.st === 'phase' ? .25 : 0); pell(e.x, e.y - e.r - (e.z || 0), e.r + 6 + e.phase * 3, e.r + 4 + e.phase * 2, e.phase >= 3 ? '#ff3a2a' : e.b.col); ctx.globalAlpha = 1; } pell(e.x, e.y, e.r, 3, 'rgba(0,0,0,.32)'); outlined(e.x, e.y, 128, () => { if (e.b.hue) ctx.filter = 'hue-rotate(' + e.b.hue + 'deg) saturate(1.3)'; drawBoss(e); ctx.filter = 'none'; }, e.st === 'charge' && e.wt > 0 && (T * 12 | 0) % 2 ? .7 : 1); return; }
   const sz = e.elite || e.k === 'yeti' || e.k === 'golem' || e.k === 'armadura' ? 64 : 44;
   pell(e.x, e.y, Math.max(3, e.r - 1), 1, 'rgba(0,0,0,.28)');
   if (e.elite) { ctx.globalAlpha = .25 + Math.sin(T * 5) * .1; pell(e.x, e.y - e.r, e.r + 6, e.r + 4, '#ff4a3a'); ctx.globalAlpha = 1; }
@@ -1961,11 +1963,11 @@ function guestGot(m) {
   else if (m.k === 'item' && ITEMS[m.it]) { addItem(m.it); sfx('item'); toast('Obtuviste: ' + ITEMS[m.it].n); }
 }
 function guestBoss(id) {
-  const b = id === FINALB.id ? FINALB : BOSSES.find(x => x.id === id); if (!b) return;
+  const b = bossById(id); if (!b) return;
   const e = boss && boss.b === b ? boss : mkBoss(b, P.x, P.y);
   bossDefeated(e);
 }
-function bossById(id) { return id === FINALB.id ? FINALB : BOSSES.find(x => x.id === id); }
+function bossById(id) { return id === FINALB.id ? FINALB : BOSSES.find(x => x.id === id) || secretById(id); }
 function applyWorld(m) {
   readState(m); setPB(m.pb); if (m.tm != null) CO.htime = m.tm;
   // mazmorra: seguir al anfitrión
@@ -1987,10 +1989,10 @@ function applyWorld(m) {
     const bb = bossById(m.b[1]);
     if (bb && (!boss || boss.id !== m.b[0])) {
       boss = mkBoss(bb, m.b[2], m.b[3]); boss.id = m.b[0]; boss.x = m.b[2]; boss.y = m.b[3];
-      $('bossbar').classList.remove('hidden'); $('bossN').textContent = bb.n + ' · Nv ' + bb.lv; banner(bb.n, bb === FINALB ? 'El eco sin alba' : 'Guardián corrompido'); setMusic('jefe'); sfx('boom'); shake = .4;
+      $('bossbar').classList.remove('hidden'); $('bossN').textContent = bb.n + ' · Nv ' + bb.lv; banner(bb.n, bb === FINALB ? 'El eco sin alba' : bb.secret ? 'Guardián secreto' : 'Guardián corrompido'); setMusic(musBoss(bb)); sfx('boom'); shake = .4;
     }
     if (boss) { boss.tx = m.b[2]; boss.ty = m.b[3]; boss.hp = m.b[4]; boss.max = m.b[5]; boss.face = m.b[6]; boss.z = m.b[7]; boss.st = m.b[8]; if (m.b[9]) boss.hurt = Math.max(boss.hurt, .12); boss.wt = m.b[10]; if (m.b[11] && !boss.furia) { boss.furia = true; banner(boss.b.n, '¡Furia!'); } const ph = m.b[12] || 1; if (ph > (boss.phase || 1)) { banner(boss.b.n, ph === 2 ? 'Segunda fase' : 'Última fase'); shake = .5; $('bossN').textContent = boss.b.n + ' · Nv ' + boss.b.lv + ' · Fase ' + ph; } boss.phase = ph; }
-  } else if (boss) { boss = null; $('bossbar').classList.add('hidden'); setMusic(DUN ? 'mazmorra' : ZONES[ZK[Math.max(0, curZone)]] ? ZONES[ZK[Math.max(0, curZone)]].mus : 'pueblo'); }
+  } else if (boss) { boss = null; $('bossbar').classList.add('hidden'); setMusic(DUN ? musDun() : ZONES[ZK[Math.max(0, curZone)]] ? ZONES[ZK[Math.max(0, curZone)]].mus : 'pueblo'); }
   // proyectiles: los míos quedan, los del anfitrión se reemplazan
   projs = projs.filter(p => p.owner === 'p').concat((m.pr || []).map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4], col: a[5], owner: a[6] ? 'e' : 'x', life: .4, dmg: 0 })));
   // botín
@@ -2656,7 +2658,7 @@ function weatherCalc() {
   return k === 'rain' && curZone === 5 ? 'snow' : k;
 }
 function weatherTick(dt) {
-  WXT -= dt; if (WXT > 0) return; WXT = 1; gardenTick();
+  WXT -= dt; if (WXT > 0) return; WXT = 1; gardenTick(); secretTick(); musicTick(); townIntro();
   const k = weatherCalc(); if (k !== WX) { const old = WX; WX = k; if (started && !DUN && !(old === 'clear' && k === 'clear')) toast(WXN[k]); }
 }
 const wElem = k => WX === 'rain' ? (k === 'r' ? 1.3 : k === 'f' ? .75 : 1) : WX === 'snow' ? (k === 'h' ? 1.2 : k === 'f' ? .85 : 1) : 1;
@@ -2712,7 +2714,7 @@ function fishTick(dt, len) {
   if (len > .3 || P.roll > 0 || P.hurt > 0 || P.dead || P.blk) { P.fish = null; return; }
   f.t -= dt;
   if (f.st === 'wait') { if (input.atk) { P.fish = null; toast('Recogiste el sedal'); return; } if (f.t <= 0) { f.st = 'bite'; f.t = .9; sfx('eshot'); burst(f.x, f.y - 2, '#cfe6ff', 5, 30); } }
-  else if (f.st === 'bite') { if (input.atk) { const id = pickFish(f), [w, n] = FISHHARD[id]; Object.assign(f, { st: 'reel', id, w: w * (1 + .1 * skR('pes')), need: n, hits: 0, miss: 0, t: 6, ph: rnd() * 6, sp: 2.2 + n * .7, c: .2 + rnd() * .6 }); sfx('swing'); } else if (f.t <= 0) { P.fish = null; toast('Se escapó. Toca Atacar apenas pique'); } }
+  else if (f.st === 'bite') { if (input.atk) { if (secretFish(f)) return; const id = pickFish(f), [w, n] = FISHHARD[id]; Object.assign(f, { st: 'reel', id, w: w * (1 + .1 * skR('pes')), need: n, hits: 0, miss: 0, t: 6, ph: rnd() * 6, sp: 2.2 + n * .7, c: .2 + rnd() * .6 }); sfx('swing'); } else if (f.t <= 0) { P.fish = null; toast('Se escapó. Toca Atacar apenas pique'); } }
   else if (f.st === 'reel') {
     f.ph += dt * f.sp; const m = .5 + Math.sin(f.ph) * .5;
     if (input.atk) { if (Math.abs(m - f.c) < f.w / 2) { f.hits++; sfx('hit'); burst(f.x, f.y - 2, '#ffffff', 6, 40); f.c = .15 + rnd() * .7; if (f.hits >= f.need) { catchFish(f.id); return; } } else { f.miss++; sfx('ui'); if (f.miss >= 2) { P.fish = null; toast('El pez rompió el sedal y se fue'); return; } } }
@@ -2915,7 +2917,7 @@ function tabBest() {
     return `<div class="card"><div style="display:flex;gap:8px;align-items:center"><img src="${enemyPic(k)}" width="64" height="64" style="image-rendering:pixelated"><div><div class="wname">${esc(d.n)}</div><span class="mut">${esc(zoneOf(k))} · vencidos ${n}</span></div></div><p class="mut">${wk.length ? 'Débil a ' + wk.join(', ') + '. ' : ''}${rs.length ? 'Resiste ' + rs.join(', ') + '. ' : ''}Suelta: ${d.dr.map(x => esc(ITEMS[x[0]] ? ITEMS[x[0]].n : x[0])).join(', ')}.</p>${n >= 25 ? '<p style="color:#7de38f">Dominado: le haces 10% más de daño.</p>' : `<p class="mut">Vence a ${25 - n} más para dominarlo (+10% de daño).</p>`}</div>`;
   }).join('');
   const fishes = Object.keys(ITEMS).filter(k => ITEMS[k].fish && k !== 'bota');
-  return `<h2>Bestiario · ${seen} de ${ks.length}</h2><div class="grid">${cards}</div><h3>Guardianes</h3><p class="mut">${BOSSES.concat([FINALB]).map(b => S.bosses[b.id] ? esc(b.n) : '???').join(' · ')}</p><h3>Peces · ${fishes.filter(k => S.fishLog[k]).length} de ${fishes.length}</h3><p class="mut">${fishes.map(k => S.fishLog[k] ? esc(ITEMS[k].n) + ' ×' + S.fishLog[k] : '???').join(' · ')}</p>`;
+  return `<h2>Bestiario · ${seen} de ${ks.length}</h2><div class="grid">${cards}</div><h3>Guardianes</h3><p class="mut">${BOSSES.concat([FINALB]).map(b => S.bosses[b.id] ? esc(b.n) : '???').join(' · ')}</p>${rumors()}<h3>Peces · ${fishes.filter(k => S.fishLog[k]).length} de ${fishes.length}</h3><p class="mut">${fishes.map(k => S.fishLog[k] ? esc(ITEMS[k].n) + ' ×' + S.fishLog[k] : '???').join(' · ')}</p>`;
 }
 XTABS.push({ k: 'best', n: 'Bestiario', f: tabBest });
 function bestKill(k) { if (!S || !EN[k]) return; S.best[k] = (S.best[k] | 0) + 1; if (S.best[k] === 1) toast('Nuevo en el bestiario: ' + EN[k].n); if (S.best[k] === 25) toast('Dominaste a ' + EN[k].n + ': le haces 10% más de daño', 'evo'); }
@@ -3164,6 +3166,103 @@ function coopGot(m) {
   else return;
   sfx('item'); saveGame(); if (menuOpen) renderMenu();
 }
+// ======= imagen y sonido: música por mazmorra y jefe, escenas de historia y jefes secretos =======
+// ---- música propia para cada mazmorra y cada jefe; los jefes aceleran en su última fase ----
+const TRK2 = {
+  md1: { bpm: 96, root: 55, mode: [0, 2, 4, 5, 7, 9, 10], prog: [0, 3, 4, 3], seed: 71, lead: 'square', dens: .4, drum: 1, arp: 1 },
+  md2: { bpm: 88, root: 53, mode: [0, 2, 3, 5, 7, 8, 10], prog: [0, 6, 5, 4], seed: 73, lead: 'triangle', dens: .38, drum: 1, arp: 1 },
+  md3: { bpm: 92, root: 50, mode: [0, 1, 3, 5, 7, 8, 10], prog: [0, 5, 1, 4], seed: 77, lead: 'square', dens: .36, drum: 1, arp: 0 },
+  md4: { bpm: 100, root: 48, mode: [0, 2, 3, 5, 7, 8, 11], prog: [0, 1, 5, 4], seed: 79, lead: 'square', dens: .45, drum: 2, arp: 1 },
+  md5: { bpm: 80, root: 57, mode: [0, 2, 3, 5, 7, 9, 10], prog: [0, 3, 6, 5], seed: 83, lead: 'triangle', dens: .3, drum: 0, arp: 1 },
+  jb1: { bpm: 140, root: 60, mode: [0, 2, 4, 5, 7, 9, 10], prog: [0, 3, 4, 0], seed: 91, lead: 'square', dens: .72, drum: 2, arp: 1 },
+  jb2: { bpm: 128, root: 57, mode: [0, 2, 3, 5, 7, 8, 10], prog: [0, 5, 6, 4], seed: 93, lead: 'triangle', dens: .7, drum: 2, arp: 1 },
+  jb3: { bpm: 136, root: 55, mode: [0, 1, 3, 5, 7, 8, 10], prog: [0, 6, 5, 1], seed: 97, lead: 'square', dens: .75, drum: 2, arp: 0 },
+  jb4: { bpm: 152, root: 52, mode: [0, 2, 3, 6, 7, 8, 11], prog: [0, 1, 4, 0], seed: 101, lead: 'square', dens: .8, drum: 2, arp: 1 },
+  jb5: { bpm: 144, root: 62, mode: [0, 2, 3, 5, 7, 8, 11], prog: [0, 5, 3, 4], seed: 103, lead: 'triangle', dens: .74, drum: 2, arp: 1 },
+  jb6: { bpm: 132, root: 49, mode: [0, 1, 3, 5, 6, 8, 10], prog: [0, 1, 6, 5], seed: 107, lead: 'square', dens: .82, drum: 2, arp: 1 },
+  secreto: { bpm: 158, root: 54, mode: [0, 1, 4, 5, 7, 8, 10], prog: [0, 1, 0, 6], seed: 109, lead: 'square', dens: .8, drum: 2, arp: 1 },
+  casa: { bpm: 76, root: 65, mode: [0, 2, 4, 5, 7, 9, 11], prog: [0, 3, 5, 4], seed: 113, lead: 'triangle', dens: .35, drum: 0, arp: 1 },
+};
+function addTracks() { Object.assign(TRK, TRK2); for (const k of Object.keys(TRK)) if (k.startsWith('jb') || k === 'secreto' || k === 'jefe') TRK[k + '_f'] = Object.assign({}, TRK[k], { bpm: Math.round(TRK[k].bpm * 1.15), dens: Math.min(.92, TRK[k].dens + .1) }); }
+const musDun = () => DUN && TRK2['md' + DUN.z] ? 'md' + DUN.z : 'mazmorra';
+const musBoss = b => b.secret ? 'secreto' : b.id === 'b6' ? 'jb6' : TRK2['jb' + b.id.slice(1)] ? 'jb' + b.id.slice(1) : 'jefe';
+function musicTick() {
+  if (!boss || !AU.ctx) return; const base = musBoss(boss.b), want = boss.phase >= 3 ? base + '_f' : base;
+  if (AU.want !== want && (AU.want === base || AU.want === base + '_f' || AU.want === 'jefe')) setMusic(want);
+}
+
+// ---- escenas de historia: franjas de cine, cámara que se mueve y diálogo con retratos ----
+let SCENE = null, CAMT = null;
+function scene(pages, cam, onEnd) {
+  SCENE = { a: 0, out: false }; CAMT = cam || null; document.body.classList.add('scene');
+  dialog(pages, () => { SCENE.out = true; CAMT = null; document.body.classList.remove('scene'); if (onEnd) onEnd(); });
+}
+function sceneTick(dt) { if (!SCENE) return; SCENE.a = clamp(SCENE.a + (SCENE.out ? -dt * 3 : dt * 3), 0, 1); if (SCENE.out && SCENE.a <= 0) SCENE = null; }
+function drawScene() {
+  if (!SCENE || SCENE.a <= 0) return; const h = Math.round(view.h * .11 * SCENE.a);
+  ctx.fillStyle = '#050304'; ctx.fillRect(0, 0, view.w, h); ctx.fillRect(0, view.h - h, view.w, h);
+}
+const BINTRO = {
+  b1: [['Rey Gelatino', '¡Glup! Esta pradera es mi reino. Todo lo que pisa mi charco termina dentro de mí.'], ['Nilo', 'Eras el guardián más alegre del valle. Voy a sacarte esa sombra, aunque sea a cucharadas.']],
+  b2: [['Raízmadre', 'Las raíces... duelen. La sombra canta entre mis hojas y no me deja dormir.'], ['Nilo', 'Recuerda quién eras: la que cuidaba el primer árbol. Aguanta un poco más.']],
+  b3: [['Coloso de Caelmor', 'INTRUSO. LA LLAMA DEBE PROTEGERSE. NADIE CRUZA.'], ['Nilo', 'Yo también vengo a protegerla. Pero primero tengo que despertarte.']],
+  b4: [['Sierpe de Magma', 'Sssí... el calor de la fragua ahora es solo mío. Ven, forjador, y arde conmigo.'], ['Nilo', 'La fragua era para todos. Vengo a apagar tu fiebre.']],
+  b5: [['Nivaria', 'Pequeño forjador... ¿vienes a romper mis cadenas o a quedarte congelado en ellas?'], ['Nilo', 'A romperlas. El valle te necesita de vuelta.']],
+  b6: [['Umbra', 'Así que tú eres la última chispa. Apagué la Llama una vez. Apagarte a ti será más fácil.'], ['Nilo', 'No estoy solo. Traigo la luz de los cinco pueblos conmigo.']],
+};
+function bossIntro(b, x, y) {
+  if (!S.seenB) S.seenB = {}; if (S.seenB[b.id] || (CO.on && CO.role === 'guest')) return;
+  const lines = BINTRO[b.id] || (b.secret ? b.intro : null); if (!lines) return; S.seenB[b.id] = 1;
+  setTimeout(() => { if (!boss) return; scene(lines.map(([n, t]) => ({ n, t })), [x, y - 20]); }, 500);
+}
+const TINTRO = [null,
+  [['Abuelo Ramiro', 'Bienvenido a la Aldea Musgosa, muchacho. Hace semanas que nadie cruzaba el sello. Aquí todo huele a musgo y a miel.']],
+  [['Sabia Ilse', 'El Puerto de Caelmor te saluda. Antes llegaban barcos de todo el mar; ahora solo llega la niebla de las ruinas.']],
+  [['Capataz Gus', 'Villa Hondura, la ciudad bajo la montaña. Si escuchas golpes en las paredes, no te asustes: somos nosotros picando.']],
+  [['Ermitaño Sol', 'Llegaste al Refugio Nivaria. Arriba, en el palacio de hielo, la dragona llora de noche. Su frío nos está matando.']]];
+function townIntro() {
+  if (!S || DUN || (CO.on && CO.role === 'guest')) return; const ti = townHere(); if (ti <= 0) return;
+  if (!S.seenT) S.seenT = {}; if (S.seenT[ti]) return; S.seenT[ti] = 1; const t = TOWNS[ti];
+  scene(TINTRO[ti].map(([n, t]) => ({ n, t })), [t.x * 16 + 8, t.y * 16]);
+}
+
+// ---- jefes secretos ----
+const SECRETB = [
+  { id: 'sb1', n: 'Rey de la Tormenta', secret: 1, lv: 12, hp: 900, atk: 20, r: 15, kind: 'slimeking', aff: { f: 2, r: .25 }, pat: ['jump', 'ring', 'summon', 'jump', 'ring'], minion: 'babosa', drops: ['chispa', 'zafiro', 'rubi'], col: '#6fb8ff', hue: 190, gear: 'corona_tormenta', where: 'Pradera Verdeluz', hint: 'Tomasa dice que en días de lluvia algo enorme muerde los anzuelos de la pradera.', intro: [['Rey de la Tormenta', '¡GLUUUP! ¿Quién se atreve a pescar bajo MI lluvia?'], ['Nilo', 'Eso no es un pez...']] },
+  { id: 'sb2', n: 'Sombra de Caelmor', secret: 1, lv: 18, hp: 1600, atk: 28, r: 13, kind: 'colossus', aff: { l: 2.5, r: 1 }, pat: ['charge', 'ring', 'aimed', 'summon', 'charge'], minion: 'esqueleto', drops: ['topacio', 'perla', 'destello'], col: '#a070ff', hue: 230, gear: 'manto_sombra', where: 'Ruinas de Caelmor', hint: 'Olga jura que en las ruinas, de noche y con niebla, una armadura vacía camina sola.', intro: [['Sombra de Caelmor', 'Soy lo que quedó del rey cuando la corona se rompió. La niebla es mi reino.'], ['Nilo', 'Entonces voy a despejarla.']] },
+  { id: 'sb3', n: 'Wyrm del Abismo', secret: 1, lv: 22, hp: 2200, atk: 32, r: 12, kind: 'serpent', aff: { h: 2, f: 0 }, pat: ['aimed', 'ring', 'charge', 'aimed', 'ring'], minion: 'salamandra', drops: ['rubi', 'topacio', 'zafiro'], col: '#7aff9a', hue: 110, gear: 'escama_abismo', where: 'Cavernas Hondas', hint: 'Bruno cuenta que los que pescan en la lava a veces sacan algo que no es un pez.', intro: [['Wyrm del Abismo', 'Llevo mil años durmiendo bajo la lava. Tu anzuelo me hizo cosquillas.'], ['Nilo', 'Perdón por despertarte... más o menos.']] },
+  { id: 'sb4', n: 'Eco de Umbra', secret: 1, lv: 28, hp: 4200, atk: 44, r: 14, kind: 'umbra', aff: { l: 2.5, f: 1, h: 1, r: 1, v: 1 }, pat: ['spiral', 'aimed', 'summon', 'ring', 'charge', 'breath'], minion: 'espectro', drops: ['perla', 'prisma', 'esmeralda'], col: '#ff4a8a', hue: 300, gear: 'eco_alba', where: 'Santuario del Alba', hint: 'El Ermitaño Sol dice que, aun con la Llama encendida, el brasero guarda un último eco.', intro: [['Eco de Umbra', 'La Llama arde... pero toda luz deja una sombra. Yo soy la tuya.'], ['Nilo', 'Entonces te venceré otra vez.']] },
+];
+Object.assign(GEAR, {
+  corona_tormenta: { n: 'Corona de la Tormenta', slot: 'ring', st: { crit: 8, spd: 6 }, col: '#6fb8ff' },
+  manto_sombra: { n: 'Manto de la Sombra', slot: 'armor', st: { def: 12, hp: 40 }, col: '#5a3a8a' },
+  escama_abismo: { n: 'Escama del Abismo', slot: 'amulet', st: { mdmg: 25, regen: 2 }, col: '#4ac87a' },
+  eco_alba: { n: 'Eco del Alba', slot: 'amulet', st: { atk: 15, xp: 15, hp: 20 }, col: '#ff7aa8' },
+});
+const secretById = id => SECRETB.find(b => b.id === id);
+function spawnSecret(id, x, y) {
+  const b = secretById(id); if (!b || boss || S.bosses[id] || (CO.on && CO.role === 'guest')) return false;
+  if (!boxFree(x, y, 6)) { const Q = { x, y }; unstick(Q); x = Q.x; y = Q.y; }
+  boss = mkBoss(b, x, y + 30); boss.home = [x, y + 30]; enemies = enemies.filter(e => dist(e.x, e.y, x, y) > 6 * 16);
+  $('bossbar').classList.remove('hidden'); $('bossN').textContent = b.n + ' · Nv ' + b.lv; banner(b.n, 'Guardián secreto'); setMusic('secreto'); sfx('boom'); shake = .5; FLASH = .6;
+  bossIntro(b, x, y); return true;
+}
+function secretWin(b) {
+  setMusic(DUN ? musDun() : ZONES[ZK[Math.max(0, curZone)]] ? ZONES[ZK[Math.max(0, curZone)]].mus : 'campo');
+  setTimeout(() => { giveGear(b.gear, true); S.gold += b.lv * 40; scene([{ n: b.n, t: 'La sombra se deshace en mil chispas. Por un momento, el aire huele a amanecer.' }, { n: 'Guardián secreto vencido', t: 'Obtuviste ' + GEAR[b.gear].n + ' (' + gearDesc(b.gear) + ') y ' + b.lv * 40 + ' de oro. Míralo en Menú, Equipo.' }]); saveGame(); }, 900);
+}
+// disparadores
+function secretFish(f) {
+  if (f.lava && S.bosses.b4 && !S.bosses.sb3 && rnd() < .15) { P.fish = null; spawnSecret('sb3', P.x + (P.x - f.x) * 1.5, P.y + (P.y - f.y) * 1.5); return true; }
+  if (!f.lava && f.z === 1 && WX === 'rain' && S.bosses.b1 && !S.bosses.sb1 && rnd() < .14) { P.fish = null; spawnSecret('sb1', P.x + (P.x - f.x) * 1.5, P.y + (P.y - f.y) * 1.5); return true; }
+  return false;
+}
+function secretTick() {
+  if (!S || boss || DUN || P.dead) return;
+  if (WX === 'fog' && NIGHT > .5 && curZone === 3 && S.bosses.b3 && !S.bosses.sb2 && rnd() < .03) { const a = rnd() * TAU; spawnSecret('sb2', P.x + Math.cos(a) * 70, P.y + Math.sin(a) * 50); }
+}
+function rumors() { return `<h3>Rumores · guardianes secretos ${SECRETB.filter(b => S.bosses[b.id]).length} de ${SECRETB.length}</h3><p class="mut">${SECRETB.map(b => S.bosses[b.id] ? esc(b.n) + ' (vencido)' : esc(b.hint)).join('<br>')}</p>`; }
+XSAN.push(s => { if (!s.seenB || typeof s.seenB !== 'object') s.seenB = {}; if (!s.seenT || typeof s.seenT !== 'object') s.seenT = {}; });
 // ================= app instalable (solo en la versión publicada en internet) =================
 let installEvt = null, APP_OK = false;
 const isApp = () => { try { return matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
@@ -3214,7 +3313,7 @@ function buildTrack(d) {
 function auInit() {
   if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume().catch(() => { }); return; }
   try {
-    const C = window.AudioContext || window.webkitAudioContext; if (!C) return; AU.ctx = new C();
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return; addTracks(); AU.ctx = new C();
     const m = AU.ctx.createGain(); m.gain.value = .55; m.connect(AU.ctx.destination);
     AU.mg = AU.ctx.createGain(); AU.mg.gain.value = AU.music ? .13 : 0; AU.mg.connect(m);
     AU.sg = AU.ctx.createGain(); AU.sg.gain.value = AU.sfx ? .32 : 0; AU.sg.connect(m);
@@ -3541,8 +3640,8 @@ function frame(ts) {
     expT -= dt; if (expT <= 0) { expT = .5; explore(); }
     saveT += dt; if (saveT > 60) { saveT = 0; saveGame(); }
   }
-  updParts(dt); shake = Math.max(0, shake - rdt);
-  if (started) { const tx = P.x - view.w / 2, ty = P.y - 8 - view.h / 2, k = 1 - Math.exp(-dt * 9); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; clampCam(); }
+  updParts(dt); sceneTick(rdt); shake = Math.max(0, shake - rdt);
+  if (started) { const tx = (CAMT ? CAMT[0] : P.x) - view.w / 2, ty = (CAMT ? CAMT[1] : P.y - 8) - view.h / 2, k = 1 - Math.exp(-rdt * (CAMT ? 2.5 : 9)); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; clampCam(); }
   else { cam.x = CX * 16 - view.w / 2 + Math.sin(T * .07) * 160; cam.y = CY * 16 - view.h / 2 + Math.cos(T * .05) * 70; clampCam(); }
   render(); if (started) hud(dt);
 }
@@ -3566,7 +3665,7 @@ function beginPlay(save) {
   snapCam(); updPause(); zoneCheck();
   if (!S.intro) {
     S.intro = true;
-    dialog([
+    scene([
       ...STORY.intro.map(t => ({ n: 'Anciana Merel', t })),
       { n: 'Anciana Merel', t: 'Los caminos forman una ruta de cinco pueblos. Cada uno tiene su mazmorra, y el sello hacia el siguiente pueblo solo se rompe al liberar a su guardián.' },
       { n: 'Anciana Merel', t: 'En cada mazmorra hay también una reliquia de los antiguos forjadores. Las cinco son necesarias para reencender la Llama en el Santuario del Alba.' },
@@ -3576,7 +3675,7 @@ function beginPlay(save) {
       { n: 'Anciana Merel', t: 'Tu Espada de Rama crecerá contigo. Habla con Dalia, la herrera, para aprender a hacerla evolucionar.' },
       { n: 'Anciana Merel', t: 'Y no irás solo: te entrego a Guijarro, un pequeño gólem de piedra. Pelea a tu lado, crece contigo y puede evolucionar. Míralo en Menú, Espíritus.' },
       { n: 'Anciana Merel', t: 'Ten cuidado: los monstruos de ahora no perdonan. Esquiva rodando, cuida tus pociones y repara tu arma antes de que se rompa.' },
-    ]);
+    ], null);
     giveMin('golem', true); saveGame();
   } else if (!S.minions.some(m => MF[m.f].type === 'golem')) setTimeout(() => toast('La Anciana Merel de Alba tiene un regalo para ti', 'evo'), 1200);
 }

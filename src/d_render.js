@@ -85,13 +85,13 @@ function render() {
   if (P.near && !paused) { const n = P.near; let x, y; if (n.k === 'npc') { x = n.ref.x; y = n.ref.y - 24; } else if (n.k === 'chest') { x = n.ref.x * 16 + 8; y = n.ref.y * 16 - 4; } else if (n.k === 'dun') { x = n.ref.x * 16 + 8; y = n.ref.y * 16 - 22; } else if (n.k === 'down' || n.k === 'up') { x = P.x; y = P.y - 28; } else if (n.px) { x = n.px; y = n.py; } else { x = CX * 16 + 8; y = CY * 16 - 8; } const b = Math.round(Math.sin(T * 6)); R(x - 3, y - 7 + b, 7, 9, '#1a1410'); R(x - 2, y - 6 + b, 5, 7, '#ffcf4a'); R(x, y - 5 + b, 1, 3, '#1a1410'); R(x, y - 1 + b, 1, 1, '#1a1410'); }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawAmbient();
-  drawLight(cx, cy); drawWeather(); drawGrade(); drawFlash();
+  drawLight(cx, cy); drawWeather(); drawGrade(); drawFlash(); drawScene();
 }
 function drawEnt(e) {
   if (e === P || (CO.R && e === CO.R)) { drawPlayer(e); return; }
   if (e.isMin) { drawMinionEnt(e); return; }
   if (e.npc) { pell(e.x, e.y, 4, 1, 'rgba(0,0,0,.28)'); if (PERF.eco) hum(e.x, e.y, e.dir, e.fr, e.pal, false, { noShadow: 1 }); else outlined(e.x, e.y, 40, () => hum(e.x, e.y, e.dir, e.fr, e.pal, false)); questMark(e); return; }
-  if (e.boss) { if (e.phase >= 2) { ctx.globalAlpha = .18 + Math.sin(T * 6) * .07 + (e.st === 'phase' ? .25 : 0); pell(e.x, e.y - e.r - (e.z || 0), e.r + 6 + e.phase * 3, e.r + 4 + e.phase * 2, e.phase >= 3 ? '#ff3a2a' : e.b.col); ctx.globalAlpha = 1; } pell(e.x, e.y, e.r, 3, 'rgba(0,0,0,.32)'); outlined(e.x, e.y, 128, () => drawBoss(e), e.st === 'charge' && e.wt > 0 && (T * 12 | 0) % 2 ? .7 : 1); return; }
+  if (e.boss) { if (e.phase >= 2) { ctx.globalAlpha = .18 + Math.sin(T * 6) * .07 + (e.st === 'phase' ? .25 : 0); pell(e.x, e.y - e.r - (e.z || 0), e.r + 6 + e.phase * 3, e.r + 4 + e.phase * 2, e.phase >= 3 ? '#ff3a2a' : e.b.col); ctx.globalAlpha = 1; } pell(e.x, e.y, e.r, 3, 'rgba(0,0,0,.32)'); outlined(e.x, e.y, 128, () => { if (e.b.hue) ctx.filter = 'hue-rotate(' + e.b.hue + 'deg) saturate(1.3)'; drawBoss(e); ctx.filter = 'none'; }, e.st === 'charge' && e.wt > 0 && (T * 12 | 0) % 2 ? .7 : 1); return; }
   const sz = e.elite || e.k === 'yeti' || e.k === 'golem' || e.k === 'armadura' ? 64 : 44;
   pell(e.x, e.y, Math.max(3, e.r - 1), 1, 'rgba(0,0,0,.28)');
   if (e.elite) { ctx.globalAlpha = .25 + Math.sin(T * 5) * .1; pell(e.x, e.y - e.r, e.r + 6, e.r + 4, '#ff4a3a'); ctx.globalAlpha = 1; }

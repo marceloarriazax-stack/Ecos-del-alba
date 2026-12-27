@@ -234,11 +234,11 @@ function guestGot(m) {
   else if (m.k === 'item' && ITEMS[m.it]) { addItem(m.it); sfx('item'); toast('Obtuviste: ' + ITEMS[m.it].n); }
 }
 function guestBoss(id) {
-  const b = id === FINALB.id ? FINALB : BOSSES.find(x => x.id === id); if (!b) return;
+  const b = bossById(id); if (!b) return;
   const e = boss && boss.b === b ? boss : mkBoss(b, P.x, P.y);
   bossDefeated(e);
 }
-function bossById(id) { return id === FINALB.id ? FINALB : BOSSES.find(x => x.id === id); }
+function bossById(id) { return id === FINALB.id ? FINALB : BOSSES.find(x => x.id === id) || secretById(id); }
 function applyWorld(m) {
   readState(m); setPB(m.pb); if (m.tm != null) CO.htime = m.tm;
   // mazmorra: seguir al anfitrión
@@ -260,10 +260,10 @@ function applyWorld(m) {
     const bb = bossById(m.b[1]);
     if (bb && (!boss || boss.id !== m.b[0])) {
       boss = mkBoss(bb, m.b[2], m.b[3]); boss.id = m.b[0]; boss.x = m.b[2]; boss.y = m.b[3];
-      $('bossbar').classList.remove('hidden'); $('bossN').textContent = bb.n + ' · Nv ' + bb.lv; banner(bb.n, bb === FINALB ? 'El eco sin alba' : 'Guardián corrompido'); setMusic('jefe'); sfx('boom'); shake = .4;
+      $('bossbar').classList.remove('hidden'); $('bossN').textContent = bb.n + ' · Nv ' + bb.lv; banner(bb.n, bb === FINALB ? 'El eco sin alba' : bb.secret ? 'Guardián secreto' : 'Guardián corrompido'); setMusic(musBoss(bb)); sfx('boom'); shake = .4;
     }
     if (boss) { boss.tx = m.b[2]; boss.ty = m.b[3]; boss.hp = m.b[4]; boss.max = m.b[5]; boss.face = m.b[6]; boss.z = m.b[7]; boss.st = m.b[8]; if (m.b[9]) boss.hurt = Math.max(boss.hurt, .12); boss.wt = m.b[10]; if (m.b[11] && !boss.furia) { boss.furia = true; banner(boss.b.n, '¡Furia!'); } const ph = m.b[12] || 1; if (ph > (boss.phase || 1)) { banner(boss.b.n, ph === 2 ? 'Segunda fase' : 'Última fase'); shake = .5; $('bossN').textContent = boss.b.n + ' · Nv ' + boss.b.lv + ' · Fase ' + ph; } boss.phase = ph; }
-  } else if (boss) { boss = null; $('bossbar').classList.add('hidden'); setMusic(DUN ? 'mazmorra' : ZONES[ZK[Math.max(0, curZone)]] ? ZONES[ZK[Math.max(0, curZone)]].mus : 'pueblo'); }
+  } else if (boss) { boss = null; $('bossbar').classList.add('hidden'); setMusic(DUN ? musDun() : ZONES[ZK[Math.max(0, curZone)]] ? ZONES[ZK[Math.max(0, curZone)]].mus : 'pueblo'); }
   // proyectiles: los míos quedan, los del anfitrión se reemplazan
   projs = projs.filter(p => p.owner === 'p').concat((m.pr || []).map(a => ({ x: a[0], y: a[1], vx: a[2], vy: a[3], r: a[4], col: a[5], owner: a[6] ? 'e' : 'x', life: .4, dmg: 0 })));
   // botín
